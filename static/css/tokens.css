@@ -1,0 +1,17 @@
+:root {
+  --brand-700: #5622bd;
+  --brand-600: #6934c7;
+  --lavender-50: #f8f5fd;
+  --lavender-100: #f0e9fa;
+  --ink-900: #201b2b;
+  --ink-600: #5b5566;
+  --border: #ded9e7;
+  --surface: #fff;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 32px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+}

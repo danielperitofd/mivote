@@ -1,0 +1,15 @@
+{% load static %}
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}MiVote{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
+</head>
+<body>
+  <a href="#main">Pular para o conteúdo</a>
+  <header><img src="{% static 'brand/logo.webp' %}" alt="MiVote"></header>
+  <main id="main">{% block content %}{% endblock %}</main>
+</body>
+</html>
