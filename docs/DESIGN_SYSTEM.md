@@ -1,6 +1,19 @@
 # Design system MiVote 3.0
 
-**Estado:** especificação proposta para mockups e validação do proprietário. Nenhuma interface definitiva está aprovada. Marca: MiVote — “Toda voz transforma”.
+**Estado:** padrão visual do protótipo aprovado pelo proprietário para landing, dashboard e editor em 2026-12-07. A Missão 04.3 estende esse padrão às demais telas do protótipo; nenhuma interface Django definitiva foi aprovada ou integrada. Marca: MiVote — “Toda voz transforma”.
+
+## Padrão efetivamente materializado no protótipo
+
+- Referências visuais obrigatórias: `prototype/index.html` para comunicação pública; `prototype/dashboard.html` para o shell autenticado; `prototype/editor.html` para telas contextuais de maior complexidade. Preservar a composição aprovada ao evoluir os componentes.
+- Navegação autenticada: logotipo original, workspace visível, grupos de trabalho e preferências, item ativo discreto, plano ao pé da sidebar, breadcrumb, atalho de participação e menu de usuário. A entrada CEO é separada; autorização futura exige backend.
+- Composição: grid de 12 colunas no desktop, blocos compactos, fundo branco ou neutro, lavanda pontual, bordas leves, sombra mínima. Indicadores, atalhos, tabelas e painéis devem ter função clara. O editor usa lista lateral, área de edição e prévia sincronizada.
+- Componentes reutilizados em `prototype/assets/css/`: tokens em `design-system.css`; controles, navegação, modal, feedback e tabelas em `components.css`; composição das telas em `pages.css`, `editor.css` e `extended.css`. Consolidar no Django por componentes de template e CSS compartilhado ao integrar, sem copiar folhas inteiras sem revisão.
+- Ícones do shell do apresentador são SVG embutidos com a mesma grade e traço. A tela do participante não usa sidebar; o telão dedicado não mostra controles administrativos. Gráficos mantêm valores textuais e tabela alternativa.
+- Todo número, PIN, nome de workspace, resultado, CTA de plano e SmartFlow do protótipo é demonstrativo. Não há sincronização real, checkout, backend de enquetes ou autorização CEO nessa camada estática. Preços e limites seguem sem aprovação.
+
+**Verificação pendente:** conferir visualmente, em navegador local, as larguras 1366, 1440, 1920, 768, 360, 390 e 430 px, inclusive altura útil, rolagem, teclado, foco e contraste. A sandbox desta missão não permitiu validação headless; os critérios WCAG 2.2 AA continuam meta a testar antes da integração definitiva.
+
+**Checkpoint visual 04.4:** a fase de prototipação foi encerrada por decisão do proprietário. As nove interfaces demonstrativas de `prototype/` são landing, dashboard, editor, apresentação ao vivo, participante, resultados, planos, CEO e telão. A landing desktop e o padrão visual do editor receberam validação expressa; as demais telas seguem como aplicação coerente desse padrão e requerem revisão responsiva e interativa em navegador antes de integração definitiva. O protótipo não é a implementação funcional Django.
 
 ## Princípios
 

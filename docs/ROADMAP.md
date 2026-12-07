@@ -31,3 +31,16 @@ Em cada fase: revisão de permissões e isolamento, migrações reversíveis, te
 A Missão 03 implementou a base de identidade, provisionamento e página provisória no checkout; consulte `IDENTITY.md`. A fase 2 permanece aberta até callback Google real, SMTP, controle CEO formal, separação operacional dos ambientes e aprovação dos mockups das interfaces definitivas.
 
 A auditoria 03.2 bloqueou o segundo checkpoint por recriação de associação de proprietário excluída e por proteção insuficiente do executor PostgreSQL. A Missão 03.3 corrigiu esses caminhos no checkout. O proprietário informou nova homologação automatizada em PostgreSQL isolado: **40/40 testes aprovados em 3,212 s**, sem ignorados. O Codex não executou essa suíte PostgreSQL na auditoria 03.4. Versionamento e implantação são decisões distintas; a implantação permanece pendente.
+
+## Progresso visual — Missões 04.1 a 04.3
+
+- 04.1 registrou mapa de telas, fluxos, arquitetura de templates e wireframes em `VISUAL_ARCHITECTURE_04_1.md`.
+- 04.2 produziu protótipo HTML/CSS/JS local e navegável em `prototype/`. O proprietário validou a primeira dobra da landing e aprovou explicitamente o padrão visual do editor; dashboard e editor servem como referência visual do shell autenticado.
+- 04.3 consolida o padrão no protótipo e refina apresentação ao vivo, participante, resultados, planos e CEO, com telão dedicado. Dados, gráficos, PIN, SmartFlow e CSV são simulações locais; nenhum módulo funcional Django de enquetes, sessão, voto, cobrança ou painel CEO decorre desta etapa.
+- Antes da integração definitiva: revisão visual em navegador, contraste e teclado, definição de conteúdo jurídico/comercial, componentes Django e testes de autorização, isolamento, concorrência e acessibilidade. A implantação da Missão 03 continua pendente.
+
+## Checkpoint 04.4 e próxima missão
+
+O proprietário encerrou a fase de refinamento visual do protótipo. As nove interfaces locais, incluindo telão dedicado, ficam preservadas como referência para a **próxima missão: integração definitiva do Design System e das interfaces com Django**, sujeita a escopo e autorização próprios. A auditoria 04.4 confirmou branch `mivote-3.0-django`, base `642976c`, links e assets locais, sintaxe JavaScript, ausência de arquivos sensíveis no conjunto proposto e nenhuma alteração na aplicação Django ou no legado. A suíte `config.settings.test` em SQLite de teste em memória executou 40 testes: 38 aprovados e 2 ignorados; nenhum PostgreSQL foi usado.
+
+As demonstrações de voto, PIN, QR, participantes, resultados, planos e CEO não representam dados ou serviços reais. O SmartFlow real deverá avançar segundo regras persistidas e respostas dos participantes elegíveis, com política explícita para desconexão, atraso e concorrência; um temporizador isolado não atende ao requisito. Antes de integrar, validar responsividade nas larguras de referência, navegação interativa, foco, teclado, contraste, reflow e ausência de rolagem horizontal em navegador local. Permanecem pendentes duplicação e reordenação de perguntas, configuração de sessão e os demais itens listados em `prototype/README.md`.

@@ -24,6 +24,7 @@ Este repositório evolui para Django 5.2 LTS e PostgreSQL próprio. Consulte `do
 - Planos, preços, limites e recursos devem ser configuráveis no backend. Não apresente referências comerciais como preços aprovados.
 - Prova social depende de verificação institucional e autorização explícita de uso da marca.
 - Use o design system centralizado e WCAG 2.2 AA como referência. Apresente mockups de alta fidelidade antes de implementar definitivamente interfaces.
+- Novas interfaces devem reutilizar os componentes e padrões aprovados em `docs/DESIGN_SYSTEM.md` e no protótipo, especialmente a landing, o dashboard e o editor. Evite implementações visuais isoladas e regras CSS conflitantes.
 - Não invente clientes, métricas, depoimentos ou recursos já disponíveis.
 
 ## Entrega
