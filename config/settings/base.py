@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     "apps.tenants",
     "apps.billing",
     "apps.presentations",
+    "apps.live_sessions",
 ]
 
 MIDDLEWARE = [
@@ -131,3 +132,4 @@ CSRF_COOKIE_SAMESITE = "Lax"
 X_FRAME_OPTIONS = "DENY"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
+MIVOTE_PARTICIPATION_BASE_URL = env("MIVOTE_PARTICIPATION_BASE_URL", "")

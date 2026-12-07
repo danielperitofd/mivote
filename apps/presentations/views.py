@@ -70,6 +70,8 @@ def presentation_editor(request, presentation_id):
         "can_edit": _can_write(request, row.tenant), "presentation_form": PresentationForm(instance=row),
         "question_form": QuestionForm(instance=selected) if selected else None,
         "selected_progress": round((selected.order + 1) / len(questions) * 100) if selected else 0,
+        "breadcrumb_section": "Apresentações", "breadcrumb_section_url": "presentation_list",
+        "breadcrumb": row.title,
     })
 
 

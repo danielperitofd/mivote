@@ -1,0 +1,94 @@
+import uuid
+
+from django.conf import settings
+from django.db import models
+from django.db.models import Q
+
+
+class LiveSession(models.Model):
+    class State(models.TextChoices):
+        LOBBY = "lobby", "Sala de espera"
+        OPEN = "open", "Pergunta aberta"
+        CLOSED = "closed", "Respostas encerradas"
+        RESULTS = "results", "Resultados"
+        FINISHED = "finished", "Finalizada"
+        CANCELLED = "cancelled", "Cancelada"
+
+    class AdvanceMode(models.TextChoices):
+        MANUAL = "manual", "Manual"
+        ALL_ANSWERED = "all_answered", "Todos responderam (futuro)"
+        TIMER = "timer", "Temporizador (futuro)"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey("tenants.Tenant", on_delete=models.PROTECT, related_name="live_sessions")
+    presentation = models.ForeignKey("presentations.Presentation", on_delete=models.PROTECT, related_name="live_sessions")
+    presenter = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="live_sessions")
+    pin = models.CharField(max_length=6)
+    state = models.CharField(max_length=12, choices=State.choices, default=State.LOBBY)
+    current_question = models.ForeignKey("SessionQuestion", on_delete=models.SET_NULL, null=True, blank=True, related_name="current_in_sessions")
+    advance_mode = models.CharField(max_length=16, choices=AdvanceMode.choices, default=AdvanceMode.MANUAL)
+    show_results = models.BooleanField(default=False)
+    revision = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    ended_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["tenant", "created_at"], name="live_tenant_created")]
+        constraints = [
+            models.UniqueConstraint(fields=["pin"], condition=Q(state__in=["lobby", "open", "closed", "results"]), name="unique_active_live_pin"),
+            models.CheckConstraint(condition=Q(advance_mode="manual"), name="active_manual_advance_only"),
+        ]
+
+
+class SessionQuestion(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    session = models.ForeignKey(LiveSession, on_delete=models.CASCADE, related_name="questions")
+    source_question = models.ForeignKey("presentations.Question", on_delete=models.SET_NULL, null=True, blank=True)
+    text = models.CharField(max_length=240)
+    order = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ["order"]
+        constraints = [models.UniqueConstraint(fields=["session", "order"], name="unique_session_question_order")]
+
+
+class SessionChoice(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    question = models.ForeignKey(SessionQuestion, on_delete=models.CASCADE, related_name="choices")
+    source_choice = models.ForeignKey("presentations.Choice", on_delete=models.SET_NULL, null=True, blank=True)
+    text = models.CharField(max_length=120)
+    order = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ["order"]
+        constraints = [models.UniqueConstraint(fields=["question", "order"], name="unique_session_choice_order")]
+
+
+class Participant(models.Model):
+    class State(models.TextChoices):
+        JOINED = "joined", "Inscrito"
+        LEFT = "left", "Saiu"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    session = models.ForeignKey(LiveSession, on_delete=models.CASCADE, related_name="participants")
+    nickname = models.CharField(max_length=80, blank=True)
+    identity_hash = models.CharField(max_length=64, unique=True)
+    state = models.CharField(max_length=8, choices=State.choices, default=State.JOINED)
+    joined_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["session", "joined_at"], name="participant_session_joined")]
+
+
+class Response(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    session = models.ForeignKey(LiveSession, on_delete=models.CASCADE, related_name="responses")
+    participant = models.ForeignKey(Participant, on_delete=models.PROTECT, related_name="responses")
+    question = models.ForeignKey(SessionQuestion, on_delete=models.PROTECT, related_name="responses")
+    choice = models.ForeignKey(SessionChoice, on_delete=models.PROTECT, related_name="responses")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["participant", "question"], name="unique_participant_question_response")]
+        indexes = [models.Index(fields=["session", "question"], name="response_session_question")]

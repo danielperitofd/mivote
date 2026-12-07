@@ -2,15 +2,21 @@ from django.contrib import admin
 from django.urls import include, path
 
 from apps.core.views import health
-from apps.core.views import landing, join_placeholder, pricing, stage_placeholder, participant_placeholder, results_placeholder, ceo_placeholder
+from apps.core.views import landing, pricing, results_placeholder, ceo_placeholder
 from apps.tenants.views import select_tenant, workspace
+from apps.live_sessions import views as live_views
 
 urlpatterns = [
     path("", landing, name="landing"),
-    path("participar/", join_placeholder, name="join"),
+    path("participar/", live_views.join_entry, name="join"),
+    path("s/<str:pin>/", live_views.join_by_pin, name="live_join"),
+    path("s/<str:pin>/room/", live_views.room, name="live_room"),
+    path("s/<str:pin>/vote/", live_views.vote, name="live_vote"),
+    path("s/<str:pin>/status/", live_views.participant_status, name="live_participant_status"),
+    path("live/", include("apps.live_sessions.urls")),
     path("planos/", pricing, name="pricing"),
-    path("ao-vivo/", stage_placeholder, name="live_placeholder"),
-    path("participante/", participant_placeholder, name="participant_placeholder"),
+    path("ao-vivo/", live_views.session_list, name="live_placeholder"),
+    path("participante/", live_views.join_entry, name="participant_placeholder"),
     path("resultados/", results_placeholder, name="results_placeholder"),
     path("ceo/", ceo_placeholder, name="ceo_placeholder"),
     path("presentations/", include("apps.presentations.urls")),

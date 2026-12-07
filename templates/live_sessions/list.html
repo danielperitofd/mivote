@@ -1,0 +1,6 @@
+{% extends "layouts/auth.html" %}
+{% block title %}Sessões ao vivo · MiVote{% endblock %}
+{% block auth_content %}
+<header class="premium-page-head"><div><div class="eyebrow">{{ tenant.name }} / Sessões</div><h1>Sessões ao vivo</h1><p>Histórico real das sessões do workspace.</p></div><a class="btn btn-secondary" href="{% url 'presentation_list' %}">Escolher apresentação</a></header>
+{% if sessions %}<div class="table-wrap"><table><thead><tr><th>Apresentação</th><th>Estado</th><th>PIN</th><th>Inscritos</th><th>Respostas</th><th>Início</th><th></th></tr></thead><tbody>{% for live in sessions %}<tr><td>{{ live.presentation.title }}</td><td><span class="pill neutral">{{ live.get_state_display }}</span></td><td>{{ live.pin }}</td><td>{{ live.participant_count }}</td><td>{{ live.response_count }}</td><td>{{ live.created_at|date:'d/m/Y H:i' }}</td><td><a href="{% url 'live_control' live.pk %}">Abrir central →</a></td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty-state"><strong>Nenhuma sessão.</strong><p>Marque uma apresentação como pronta e inicie uma sessão no editor.</p><a class="btn" href="{% url 'presentation_list' %}">Minhas apresentações</a></div>{% endif %}
+{% endblock %}

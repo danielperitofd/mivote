@@ -1,0 +1,13 @@
+from django.urls import path
+
+from . import views
+
+
+urlpatterns = [
+    path("", views.session_list, name="live_list"),
+    path("new/<uuid:presentation_id>/", views.session_create, name="live_create"),
+    path("<uuid:session_id>/", views.control, name="live_control"),
+    path("<uuid:session_id>/action/<str:action>/", views.control_action, name="live_action"),
+    path("<uuid:session_id>/stage/", views.stage, name="live_stage"),
+    path("<uuid:session_id>/status/", views.presenter_status, name="live_presenter_status"),
+]

@@ -6,3 +6,17 @@
 @media(max-width:760px){.app-account{display:none}.app-choice-item{flex-wrap:wrap}.app-choice-item .app-row-actions{margin-left:36px}.app-add-choice{grid-template-columns:1fr}.app-editor-footer{flex-wrap:wrap}.app-form-panel{padding:16px}}
 .app-row-actions a{display:grid;place-items:center;width:27px;height:28px;border:1px solid var(--line);background:#fff;border-radius:5px;color:var(--danger);font-size:.8rem;text-decoration:none}
 .app-form-panel form p{display:grid;gap:6px;margin-bottom:16px;font-size:.84rem}.app-form-panel form p label{font-weight:700}.app-form-panel form p input{width:100%;min-height:44px;border:1px solid #aaa2b7;border-radius:8px;padding:9px 11px;font:inherit}.app-form-panel form p .helptext{font-size:.72rem;color:var(--muted)}
+.app-qr{display:block;width:160px;max-width:100%;height:auto;margin:16px 0;background:#fff;padding:8px;border:1px solid var(--border,#ded9e7);border-radius:8px}
+.live-result-line{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--border,#ded9e7)}
+.live-choice-fieldset{border:0;padding:0;margin:16px 0}.live-choice{display:block;cursor:pointer;margin:8px 0}.live-choice input{margin-right:8px}
+.control-actions form{margin:8px 0}.control-actions button{width:100%}
+[data-live-poll]{font-size:14px;color:#5b5566;margin:12px 0}
+.control-layout{align-items:start}
+.control-layout .control-stage{aspect-ratio:16/9;min-height:0;max-height:none}
+.control-layout .control-stage-body{min-height:0;overflow:auto;padding:24px 28px;justify-content:center}
+.control-layout .control-stage-body h2{font-size:clamp(25px,2.6vw,40px);max-width:24ch;margin-bottom:12px}
+.control-layout .control-stage-top,.control-layout .control-stage-bottom{padding:10px 20px}
+.control-layout .control-stage .phone-option{padding:7px 12px;margin:4px 0;font-size:.84rem}
+.control-layout .control-stage-bottom a{color:#e9dff4}
+.control-layout .control-panel{align-self:start}
+@media(max-width:760px){.control-layout .control-stage{aspect-ratio:auto;min-height:320px}.control-layout .control-stage-body{padding:20px;overflow:visible}}

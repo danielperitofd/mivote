@@ -10,6 +10,7 @@ from .access import tenant_for_user
 from .models import Membership
 from .services import provision_personal_tenant
 from apps.presentations.models import Presentation, Question
+from apps.live_sessions.models import LiveSession, Participant, Response
 
 
 def _eligible(user):
@@ -44,16 +45,23 @@ def workspace(request):
         request.session["active_tenant_id"] = str(active.tenant_id)
     presentation_count = 0
     question_count = 0
+    live_count = 0
+    participant_count = 0
+    response_count = 0
     recent = []
     if active:
         rows = Presentation.objects.filter(tenant=active.tenant)
         presentation_count = rows.count()
         question_count = Question.objects.filter(presentation__tenant=active.tenant).count()
+        live_count = LiveSession.objects.filter(tenant=active.tenant, state__in=["lobby", "open", "closed", "results"]).count()
+        participant_count = Participant.objects.filter(session__tenant=active.tenant).count()
+        response_count = Response.objects.filter(session__tenant=active.tenant).count()
         recent = list(rows.annotate(question_count=Count("questions")).order_by("-updated_at")[:5])
     return render(request, "tenants/workspace.html", {
         "memberships": memberships, "active": active,
         "first_access": not memberships,
         "presentation_count": presentation_count, "question_count": question_count,
+        "live_count": live_count, "participant_count": participant_count, "response_count": response_count,
         "recent_presentations": recent,
         "can_edit": bool(active and active.role in (Membership.Role.OWNER, Membership.Role.ADMIN, Membership.Role.PRESENTER)),
     })
