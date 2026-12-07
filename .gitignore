@@ -10,3 +10,10 @@ db.sqlite3
 .pytest_cache/
 staticfiles/
 media/
+*.log
+logs/
+backups/
+*.bak
+*.backup
+*.dump
+*.sql.gz

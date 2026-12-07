@@ -25,3 +25,9 @@
 ## Gates transversais
 
 Em cada fase: revisão de permissões e isolamento, migrações reversíveis, teste automatizado relevante, acessibilidade das telas alteradas, inventário de segredos, observabilidade sem dados sensíveis e registro de riscos. Não usar dados reais em testes sem base e proteção adequadas.
+
+## Progresso da fase 2
+
+A Missão 03 implementou a base de identidade, provisionamento e página provisória no checkout; consulte `IDENTITY.md`. A fase 2 permanece aberta até callback Google real, SMTP, controle CEO formal, separação operacional dos ambientes e aprovação dos mockups das interfaces definitivas.
+
+A auditoria 03.2 bloqueou o segundo checkpoint por recriação de associação de proprietário excluída e por proteção insuficiente do executor PostgreSQL. A Missão 03.3 corrigiu esses caminhos no checkout. O proprietário informou nova homologação automatizada em PostgreSQL isolado: **40/40 testes aprovados em 3,212 s**, sem ignorados. O Codex não executou essa suíte PostgreSQL na auditoria 03.4. Versionamento e implantação são decisões distintas; a implantação permanece pendente.

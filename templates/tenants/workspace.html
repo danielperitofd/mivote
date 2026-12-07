@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Meu espaço · MiVote{% endblock %}
+{% block content %}
+<section class="workspace">
+  <div class="workspace-head">
+    <div><p class="eyebrow">MiVote · primeiro acesso</p><h1>Meu espaço</h1><p>Seu ambiente de apresentação está pronto para as próximas etapas.</p></div>
+    <form method="post" action="{% url 'account_logout' %}">{% csrf_token %}<button class="button-secondary" type="submit">Sair</button></form>
+  </div>
+  <div class="workspace-grid">
+    <article class="workspace-card"><h2>Conta</h2><p>{{ request.user.email }}</p><p>Identificador: <span class="wrap-id">{{ request.user.pk }}</span></p></article>
+    {% if active %}
+    <article class="workspace-card"><h2>Tenant ativo</h2><p>{{ active.tenant.name }}</p><p>Papel: {{ active.get_role_display }}</p><p>Plano: {% if active.tenant.plan %}{{ active.tenant.plan.name }}{% else %}Não atribuído{% endif %}</p></article>
+    {% else %}
+    <article class="workspace-card"><h2>Primeiro acesso</h2><p>Seu espaço será liberado após a confirmação da conta.</p></article>
+    {% endif %}
+  </div>
+  {% if memberships|length > 1 %}
+  <form class="workspace-card" method="post" action="{% url 'select_tenant' %}">
+    {% csrf_token %}<label for="tenant-id">Trocar tenant</label>
+    <select id="tenant-id" name="tenant_id">
+      {% for membership in memberships %}<option value="{{ membership.tenant_id }}" {% if active.tenant_id == membership.tenant_id %}selected{% endif %}>{{ membership.tenant.name }}</option>{% endfor %}
+    </select><button type="submit">Selecionar</button>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}
