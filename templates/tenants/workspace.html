@@ -1,26 +1,13 @@
-{% extends "base.html" %}
-{% block title %}Meu espaço · MiVote{% endblock %}
-{% block content %}
-<section class="workspace">
-  <div class="workspace-head">
-    <div><p class="eyebrow">MiVote · primeiro acesso</p><h1>Meu espaço</h1><p>Seu ambiente de apresentação está pronto para as próximas etapas.</p></div>
-    <form method="post" action="{% url 'account_logout' %}">{% csrf_token %}<button class="button-secondary" type="submit">Sair</button></form>
-  </div>
-  <div class="workspace-grid">
-    <article class="workspace-card"><h2>Conta</h2><p>{{ request.user.email }}</p><p>Identificador: <span class="wrap-id">{{ request.user.pk }}</span></p></article>
-    {% if active %}
-    <article class="workspace-card"><h2>Tenant ativo</h2><p>{{ active.tenant.name }}</p><p>Papel: {{ active.get_role_display }}</p><p>Plano: {% if active.tenant.plan %}{{ active.tenant.plan.name }}{% else %}Não atribuído{% endif %}</p></article>
-    {% else %}
-    <article class="workspace-card"><h2>Primeiro acesso</h2><p>Seu espaço será liberado após a confirmação da conta.</p></article>
-    {% endif %}
-  </div>
-  {% if memberships|length > 1 %}
-  <form class="workspace-card" method="post" action="{% url 'select_tenant' %}">
-    {% csrf_token %}<label for="tenant-id">Trocar tenant</label>
-    <select id="tenant-id" name="tenant_id">
-      {% for membership in memberships %}<option value="{{ membership.tenant_id }}" {% if active.tenant_id == membership.tenant_id %}selected{% endif %}>{{ membership.tenant.name }}</option>{% endfor %}
-    </select><button type="submit">Selecionar</button>
-  </form>
-  {% endif %}
-</section>
+{% extends "layouts/auth.html" %}
+{% block title %}Visão geral · MiVote{% endblock %}
+{% block auth_content %}
+<section class="dash-greeting"><div><div class="eyebrow">Workspace / {% if active %}{{ active.tenant.name }}{% else %}Primeiro acesso{% endif %}</div><h1>Olá, {{ request.user.email }}.</h1><p>{% if active %}Prepare a próxima conversa e acompanhe suas apresentações.{% else %}Seu espaço será liberado após a confirmação da conta.{% endif %}</p></div>{% if active and can_edit %}<a class="btn" href="{% url 'presentation_create' %}">+ Nova apresentação</a>{% endif %}</section>
+{% if active %}
+<div class="dash-demo-label"><span class="pill success">Dados do seu workspace</span><span>Indicadores de apresentações e perguntas persistidas.</span></div>
+<section class="dash-metrics" aria-label="Indicadores reais"><div class="dash-metric"><span>Apresentações</span><strong>{{ presentation_count }}</strong><small>Tenant ativo</small></div><div class="dash-metric"><span>Perguntas</span><strong>{{ question_count }}</strong><small>Escolha única</small></div><div class="dash-metric"><span>Sessões ao vivo</span><strong>—</strong><small>Em desenvolvimento</small></div><div class="dash-metric"><span>Respostas</span><strong>—</strong><small>Em desenvolvimento</small></div></section>
+<section class="dash-quick"><div class="dash-section-title"><h2>Próximo passo</h2></div><div class="dash-quick-grid">{% if can_edit %}<a href="{% url 'presentation_create' %}"><span><strong>Criar apresentação</strong><small>Comece pelo editor</small></span><span aria-hidden="true">→</span></a>{% endif %}<a href="{% url 'presentation_list' %}"><span><strong>Minhas apresentações</strong><small>Ver biblioteca real</small></span><span aria-hidden="true">→</span></a><div class="app-disabled-action"><strong>Iniciar sessão</strong><small>Disponível em missão futura</small></div></div></section>
+<section class="dash-recent"><div class="dash-section-title"><div><h2>Apresentações recentes</h2><p>Ordenadas pela última atualização.</p></div><a class="link" href="{% url 'presentation_list' %}">Ver todas →</a></div>{% if recent_presentations %}<div class="table-wrap"><table><thead><tr><th>Apresentação</th><th>Perguntas</th><th>Status</th><th>Atualização</th><th>Ação</th></tr></thead><tbody>{% for item in recent_presentations %}<tr><td class="table-title">{{ item.title }}</td><td>{{ item.question_count }}</td><td><span class="pill neutral">{{ item.get_status_display }}</span></td><td>{{ item.updated_at|date:'d/m/Y H:i' }}</td><td><a class="link" href="{% url 'presentation_editor' item.pk %}">Abrir →</a></td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty-state"><strong>Nenhuma apresentação ainda.</strong><p>Crie a primeira apresentação para começar seu conteúdo.</p>{% if can_edit %}<a class="btn" href="{% url 'presentation_create' %}">Criar apresentação</a>{% endif %}</div>{% endif %}</section>
+<section class="dash-smartflow"><div><span class="pill warning">Planejado</span><h2>SmartFlow</h2><p>O avanço real dependerá das respostas elegíveis, regras de sessão e persistência.</p></div></section>
+{% if memberships|length > 1 %}<section class="app-tenant-switch"><form method="post" action="{% url 'select_tenant' %}">{% csrf_token %}<label for="tenant-id">Trocar workspace</label><select id="tenant-id" name="tenant_id">{% for membership in memberships %}<option value="{{ membership.tenant_id }}" {% if active.tenant_id == membership.tenant_id %}selected{% endif %}>{{ membership.tenant.name }}</option>{% endfor %}</select><button class="btn btn-secondary" type="submit">Selecionar</button></form></section>{% endif %}
+{% else %}<div class="empty-state"><strong>Primeiro acesso.</strong><p>Confirme o e-mail para receber seu espaço pessoal. Se sua associação foi suspensa, procure o administrador.</p></div>{% endif %}
 {% endblock %}

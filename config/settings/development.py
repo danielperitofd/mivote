@@ -1,5 +1,42 @@
-from .base import *  # noqa: F403
+"""Ambiente persistente local. Nunca herda uma conexão PostgreSQL genérica."""
 
+import os
+
+from django.core.exceptions import ImproperlyConfigured
+
+
+def dev_required(name):
+    value = os.environ.get(name)
+    if not value:
+        raise ImproperlyConfigured(f"Variável obrigatória ausente: {name}")
+    return value
+
+
+dev_secret = dev_required("MIVOTE_DEV_SECRET_KEY")
+dev_password = dev_required("MIVOTE_DEV_DB_PASSWORD")
+
+# base.py exige POSTGRES_* na importação. Substituir todos explicitamente
+# impede que variáveis de outro ambiente definam o destino do DEV.
+os.environ["DJANGO_SECRET_KEY"] = dev_secret
+os.environ["POSTGRES_DB"] = "mivote_dev_db"
+os.environ["POSTGRES_USER"] = "mivote_dev_user"
+os.environ["POSTGRES_PASSWORD"] = dev_password
+os.environ["POSTGRES_HOST"] = "127.0.0.1"
+os.environ["POSTGRES_PORT"] = "5432"
+
+from .base import *  # noqa: E402,F403
+
+SECRET_KEY = dev_secret
 DEBUG = True
-ALLOWED_HOSTS = csv_env("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
+ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
+CSRF_TRUSTED_ORIGINS = []
+DATABASES = {"default": {
+    "ENGINE": "django.db.backends.postgresql",
+    "NAME": "mivote_dev_db",
+    "USER": "mivote_dev_user",
+    "PASSWORD": dev_password,
+    "HOST": "127.0.0.1",
+    "PORT": "5432",
+    "CONN_MAX_AGE": 0,
+}}
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"

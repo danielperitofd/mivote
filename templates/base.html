@@ -1,15 +1,16 @@
 {% load static %}
 <!doctype html>
-<html lang="pt-BR">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="pt-BR"><head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}MiVote{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
-</head>
-<body>
-  <a href="#main">Pular para o conteúdo</a>
-  <header><img src="{% static 'brand/logo.webp' %}" alt="MiVote"></header>
-  <main id="main">{% block content %}{% endblock %}</main>
-</body>
-</html>
+  <link rel="stylesheet" href="{% static 'css/design-system.css' %}">
+  <link rel="stylesheet" href="{% static 'css/components.css' %}">
+  <link rel="stylesheet" href="{% static 'css/pages.css' %}">
+  <link rel="stylesheet" href="{% static 'css/extended.css' %}">
+  <link rel="stylesheet" href="{% static 'css/editor.css' %}">
+  <link rel="stylesheet" href="{% static 'css/application.css' %}">
+  <script src="{% static 'js/application.js' %}" defer></script>
+</head><body data-page="{% block page %}app{% endblock %}">
+  <a class="skip-link" href="#main">Pular para o conteúdo</a>
+  {% block body %}<main id="main">{% block content %}{% endblock %}</main>{% endblock %}
+</body></html>

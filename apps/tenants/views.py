@@ -3,11 +3,13 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
 from django.shortcuts import redirect, render
+from django.db.models import Count
 from django.views.decorators.http import require_POST
 
 from .access import tenant_for_user
 from .models import Membership
 from .services import provision_personal_tenant
+from apps.presentations.models import Presentation, Question
 
 
 def _eligible(user):
@@ -40,9 +42,20 @@ def workspace(request):
     if active is None and memberships:
         active = memberships[0]
         request.session["active_tenant_id"] = str(active.tenant_id)
+    presentation_count = 0
+    question_count = 0
+    recent = []
+    if active:
+        rows = Presentation.objects.filter(tenant=active.tenant)
+        presentation_count = rows.count()
+        question_count = Question.objects.filter(presentation__tenant=active.tenant).count()
+        recent = list(rows.annotate(question_count=Count("questions")).order_by("-updated_at")[:5])
     return render(request, "tenants/workspace.html", {
         "memberships": memberships, "active": active,
         "first_access": not memberships,
+        "presentation_count": presentation_count, "question_count": question_count,
+        "recent_presentations": recent,
+        "can_edit": bool(active and active.role in (Membership.Role.OWNER, Membership.Role.ADMIN, Membership.Role.PRESENTER)),
     })
 
 

@@ -1,0 +1,3 @@
+{% extends "layouts/auth.html" %}
+{% block title %}Excluir apresentação · MiVote{% endblock %}
+{% block auth_content %}<section class="app-form-panel"><div class="eyebrow">Confirmação</div><h1>Excluir apresentação?</h1><p>“{{ presentation.title }}” e suas perguntas serão removidas deste tenant. Esta ação não pode ser desfeita.</p><form method="post">{% csrf_token %}<div class="btn-row"><button class="btn btn-danger" type="submit">Confirmar exclusão</button><a class="btn btn-secondary" href="{% url 'presentation_editor' presentation.pk %}">Cancelar</a></div></form></section>{% endblock %}

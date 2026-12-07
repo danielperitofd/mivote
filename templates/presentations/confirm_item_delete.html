@@ -1,0 +1,3 @@
+{% extends "layouts/auth.html" %}
+{% block title %}Confirmar exclusão · MiVote{% endblock %}
+{% block auth_content %}<section class="app-form-panel"><div class="eyebrow">Confirmação</div><h1>Excluir {{ item_kind }}?</h1><p>“{{ item_name }}” será removida deste workspace. Esta ação não pode ser desfeita.</p><form method="post" action="{{ action_url }}">{% csrf_token %}<div class="btn-row"><button class="btn btn-danger" type="submit">Confirmar exclusão</button><a class="btn btn-secondary" href="{{ cancel_url }}">Cancelar</a></div></form></section>{% endblock %}

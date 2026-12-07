@@ -1,0 +1,3 @@
+{% extends "layouts/public.html" %}
+{% block title %}Criar conta · MiVote{% endblock %}
+{% block public_content %}<section class="section"><div class="container"><div class="app-form-panel"><div class="eyebrow">Começar</div><h1>Crie sua conta.</h1><p>O espaço pessoal Free é provisionado após a confirmação do e-mail e o login elegível.</p><form method="post" action="{% url 'account_signup' %}">{% csrf_token %}{{ redirect_field }}{{ form.as_p }}<button class="btn" type="submit">Criar conta</button></form><p class="small">Já tem conta? <a href="{% url 'account_login' %}">Entrar</a></p></div></div></section>{% endblock %}
