@@ -9,6 +9,7 @@ from django.db import connection, connections
 from django.test import TransactionTestCase
 
 from apps.live_sessions.models import LiveSession, Response
+from apps.live_sessions.presence import touch
 from apps.live_sessions.services import create_session, join_session, record_response, transition
 from apps.presentations.models import Choice, Presentation, Question
 from apps.tenants.models import Tenant
@@ -39,6 +40,7 @@ class PostgreSQLLiveConcurrencyTests(TransactionTestCase):
     def test_parallel_votes_create_one_response(self):
         live = create_session(self.presentation, self.user)
         participant, _ = join_session(live.pk)
+        touch(live.pk, participant.pk, "pg-concurrency-test")
         transition(live.pk, "start")
         live.refresh_from_db()
         choice = live.current_question.choices.first()

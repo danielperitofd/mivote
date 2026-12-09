@@ -4,6 +4,7 @@ __pycache__/
 .env
 .env.*
 !.env.example
+.dev-local/
 db.sqlite3
 *.sqlite3
 .coverage

@@ -15,5 +15,7 @@ SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 REDIS_URL = required("REDIS_URL")
 CHANNEL_LAYERS = {"default": {
     "BACKEND": "channels_redis.core.RedisChannelLayer",
-    "CONFIG": {"hosts": [REDIS_URL]},
+    "CONFIG": {"hosts": [REDIS_URL], "prefix": "mivote:prod:channels"},
 }}
+MIVOTE_PRESENCE_NAMESPACE = "mivote:prod:presence"
+MIVOTE_PRESENCE_REDIS_URL = REDIS_URL

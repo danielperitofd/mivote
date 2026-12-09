@@ -13,3 +13,6 @@ DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memor
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 MIVOTE_PARTICIPATION_BASE_URL = "http://localhost:8000"
+MIVOTE_PRESENCE_NAMESPACE = "mivote:test:presence"
+MIVOTE_PRESENCE_REDIS_URL = ""
+CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}

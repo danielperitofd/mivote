@@ -70,3 +70,15 @@ O app `live_sessions` implementa snapshots de perguntas e alternativas, PIN ativ
 ## Missão 06.1 — consolidação para o quinto checkpoint
 
 O proprietário informou homologação da Missão 06 no DEV persistente: 76/76 testes PostgreSQL aprovados, biblioteca QR instalada, migração aplicada e primeira sessão real finalizada com três perguntas e participação de 100% na última. Esta consolidação atualizou a comunicação da landing, a navegação contextual, a prévia 16:9 e o estado visual de encerramento; separou respostas da pergunta atual, respostas acumuladas e inscritos. A consulta pública de PIN por GET recebeu o mesmo limite de tentativas do POST. A auditoria local usa somente `config.settings.test` e SQLite em memória. A Missão 07 fica documentada, sem implementação nesta etapa.
+
+## Missão 07 — tempo real e SmartFlow no checkout DEV
+
+Foram adicionados roteamento ASGI/Channels, consumers autorizados por papel, grupos separados por audiência, notificações pós-commit, presença temporária com TTL, reconexão e fallback HTTP. O banco persiste o conjunto elegível ao abrir cada pergunta e decide o avanço por participação sob lock da sessão. O modo com prazo guarda deadline no banco e requer execução externa periódica do comando `process_live_deadlines`; nenhum agendador foi instalado. A migração `live_sessions.0002` altera os modos de avanço e cria o snapshot de elegibilidade. A integração com Redis e os testes de concorrência PostgreSQL continuam pendentes de homologação autorizada. Consulte `SMARTFLOW.md` para regras e procedimento.
+
+## Missões 07.1 e 07.2 — descoberta e estabilidade DEV
+
+07.1 levou a configuração SmartFlow ao topo do lobby e separou modo, prazo, resultados e encerramento. 07.2 corrige o acesso direto à sessão após novo login, validando membership antes de recuperar o tenant ativo; o polling deixa de consultar quando a autorização expira. Scripts locais preservam a chave DEV e gerenciam apenas processos comprovados do checkout, com porta fixa e verificação do banco. A sessão específica relatada pelo proprietário ainda precisa de diagnóstico somente leitura no banco DEV pelo proprietário; nenhum banco persistente ou processo atual foi acessado nesta implementação.
+
+## Missão 07.3 — presença, elegibilidade e gate de Beta privada
+
+O fallback HTTP renova presença autenticada do participante, inclusive com a aba oculta, e a UI distingue HTTP funcional de reconexão e ausência de servidor. A pergunta sem elegíveis oferece recuperação explícita sob lock, somente antes de qualquer elegibilidade ou voto. Testes SQLite automatizam três participantes independentes, voto único e avanço SmartFlow. Handshake real de navegador, Redis compartilhado isolado, concorrência PostgreSQL, HTTPS/WSS, QR externo e executor de prazos permanecem gates antes de Beta privada; consulte `SMARTFLOW.md`.

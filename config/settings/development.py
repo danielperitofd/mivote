@@ -41,3 +41,10 @@ DATABASES = {"default": {
 }}
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 MIVOTE_PARTICIPATION_BASE_URL = os.environ.get("MIVOTE_PARTICIPATION_BASE_URL", "http://127.0.0.1:8095")
+MIVOTE_PRESENCE_NAMESPACE = "mivote:dev:presence"
+MIVOTE_PRESENCE_REDIS_URL = os.environ.get("MIVOTE_DEV_REDIS_URL", "")
+if MIVOTE_PRESENCE_REDIS_URL:
+    CHANNEL_LAYERS = {"default": {
+        "BACKEND": "channels_redis.core.RedisChannelLayer",
+        "CONFIG": {"hosts": [MIVOTE_PRESENCE_REDIS_URL], "prefix": "mivote:dev:channels"},
+    }}

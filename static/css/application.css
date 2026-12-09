@@ -20,3 +20,19 @@
 .control-layout .control-stage-bottom a{color:#e9dff4}
 .control-layout .control-panel{align-self:start}
 @media(max-width:760px){.control-layout .control-stage{aspect-ratio:auto;min-height:320px}.control-layout .control-stage-body{padding:20px;overflow:visible}}
+.live-config-form{display:grid;gap:8px;margin:16px 0;padding:16px;background:var(--lavender);border:1px solid var(--line);border-radius:10px;font-size:.8rem}
+.live-config-form>label{font-weight:700}.live-config-form>label:has(input){font-weight:500}
+.live-config-form select,.live-config-form input[type=number]{min-height:40px;width:100%;padding:8px;border:1px solid #aaa2b7;border-radius:8px;background:#fff}
+.live-config-form input[type=checkbox]{accent-color:var(--brand)}
+.live-setup{margin:16px 0 20px;padding:20px 24px;background:#fff;border:1px solid var(--line);border-radius:12px}
+.live-setup-head,.live-config-foot{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.live-setup-head h2{margin:4px 0;font-size:1.25rem}.live-setup-head p,.live-config-field small{color:var(--muted);margin:0}
+.live-setup .live-config-form{margin:16px 0 0;padding:0;background:transparent;border:0;gap:16px}
+.live-config-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.live-config-field{display:grid;align-content:start;gap:8px;min-width:0}.live-config-field>label{font-weight:700}
+.live-config-field small{line-height:1.4}.live-config-field [hidden]{display:none}
+.live-config-foot{padding-top:16px;border-top:1px solid var(--line)}.live-config-foot p{margin:0;max-width:70ch;font-size:.8rem;color:var(--muted)}
+.live-config-foot .btn{flex-shrink:0}
+@media(max-width:1050px){.live-config-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.live-setup{padding:16px}.live-config-grid{grid-template-columns:1fr}.live-config-foot,.live-setup-head{align-items:flex-start;flex-direction:column}.live-config-foot .btn{width:100%}}
+.live-empty-eligible{padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--lavender);font-size:.82rem}.live-empty-eligible p{margin:6px 0 12px}.live-empty-eligible form{margin:0}

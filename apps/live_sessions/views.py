@@ -15,6 +15,8 @@ from .access import browser_participant, presenter_session
 from .links import participation_link, qr_svg_data_uri
 from .models import LiveSession, Participant, Response, SessionChoice
 from .services import ACTIVE_STATES, create_session, join_session, record_response, result_rows, transition
+from .services import configure_session, presence_changed
+from .presence import HTTP_TTL, PresenceUnavailable, online_count, touch
 
 
 def _error(request, exc):
@@ -76,12 +78,18 @@ def control(request, session_id):
     live = presenter_session(request, session_id)
     count, answered, rows = _stats(live)
     cumulative_responses = Response.objects.filter(session=live).count()
+    eligible = live.eligibilities.filter(question=live.current_question).count() if live.current_question_id else 0
+    try:
+        connected = online_count(live.pk)
+    except PresenceUnavailable:
+        connected = None
     share_active = live.state in ACTIVE_STATES
     link, qr, share_error = _share(live) if share_active else ("", "", None)
     return render(request, "live_sessions/control.html", {
         "tenant": live.tenant, "live": live, "participants": count, "answered": answered,
         "participation_percent": round(answered / count * 100) if count else 0,
         "cumulative_responses": cumulative_responses, "share_active": share_active,
+        "connected": connected, "eligible": eligible,
         "results": rows, "total_questions": live.questions.count(), "link": link, "qr": qr,
         "share_error": share_error, "nav_active": "sessions", "breadcrumb_section": "Sessões ao vivo",
         "breadcrumb_section_url": "live_list", "breadcrumb": live.presentation.title,
@@ -98,6 +106,24 @@ def control_action(request, session_id, action):
     except ValidationError as exc:
         _error(request, exc)
     return redirect("live_control", session_id=session_id)
+
+
+@login_required
+@require_POST
+def control_configure(request, session_id):
+    live = presenter_session(request, session_id)
+    raw_timeout = request.POST.get("timeout_seconds", "").strip()
+    try:
+        timeout = int(raw_timeout) if raw_timeout else None
+        configure_session(
+            live.pk, mode=request.POST.get("advance_mode", ""), timeout_seconds=timeout,
+            publish_results=request.POST.get("publish_results") == "automatic",
+            finish_after_last=request.POST.get("finish_after_last") == "automatic",
+        )
+        messages.success(request, "Configuração da sessão salva.")
+    except (ValidationError, ValueError) as exc:
+        _error(request, exc if isinstance(exc, ValidationError) else ValidationError("Prazo inválido."))
+    return redirect("live_control", session_id=live.pk)
 
 
 @login_required
@@ -146,6 +172,11 @@ def join_by_pin(request, pin=None):
             _error(request, exc)
         else:
             request.session[f"live_participant_{live.pk}"] = {"id": str(participant.pk), "token": token}
+            try:
+                touch(live.pk, participant.pk, "http", ttl=HTTP_TTL)
+                presence_changed(live.pk)
+            except PresenceUnavailable:
+                messages.warning(request, "Presença temporariamente indisponível. Recarregue a sala antes da próxima pergunta.")
             return redirect("live_room", pin=pin)
     return render(request, "live_sessions/join.html", {"live": live})
 
@@ -161,12 +192,18 @@ def room(request, pin):
     if live is None:
         raise Http404
     participant = browser_participant(request, live)
+    try:
+        touch(live.pk, participant.pk, "http", ttl=HTTP_TTL)
+    except PresenceUnavailable:
+        pass
     current = live.current_question
     own_response = Response.objects.filter(participant=participant, question=current).first() if current else None
+    eligible = live.eligibilities.filter(question=current, participant=participant).exists() if current else False
     rows = result_rows(current) if current and live.state == LiveSession.State.RESULTS and live.show_results else []
     return render(request, "live_sessions/room.html", {
         "live": live, "participant": participant, "own_response": own_response, "results": rows,
         "choices": list(current.choices.all()) if current else [],
+        "eligible": eligible,
     })
 
 
@@ -189,5 +226,9 @@ def participant_status(request, pin):
     live = LiveSession.objects.filter(pin=pin).order_by("-created_at").first()
     if live is None:
         raise Http404
-    browser_participant(request, live)
+    participant = browser_participant(request, live)
+    try:
+        touch(live.pk, participant.pk, "http", ttl=HTTP_TTL)
+    except PresenceUnavailable:
+        pass
     return JsonResponse({"revision": live.revision, "state": live.state})

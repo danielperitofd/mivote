@@ -7,7 +7,8 @@ from django.test import Client, TestCase
 from django.urls import reverse
 
 from apps.live_sessions.models import LiveSession, Participant, Response
-from apps.live_sessions.services import create_session, record_response, transition
+from apps.live_sessions.services import configure_session, create_session, record_response, transition
+from apps.live_sessions.presence import online_count, participant_ids, remove
 from apps.presentations.models import Choice, Presentation, Question
 from apps.tenants.models import Membership, Tenant
 
@@ -143,6 +144,29 @@ class LiveSessionTests(TestCase):
         self.membership.save()
         self.assertEqual(self.client.get(reverse("live_control", args=[live.pk])).status_code, 404)
 
+    def test_owner_can_reopen_direct_session_link_after_new_login(self):
+        live = self.make_live()
+        self.client.logout()
+        self.client.force_login(self.user)
+        self.assertNotIn("active_tenant_id", self.client.session)
+        response = self.client.get(reverse("live_control", args=[live.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.client.session["active_tenant_id"], str(self.tenant.pk))
+        self.assertEqual(self.client.get(reverse("live_presenter_status", args=[live.pk])).status_code, 200)
+
+    def test_missing_tenant_does_not_grant_foreign_or_suspended_access(self):
+        live = self.make_live()
+        other_browser = Client()
+        other_browser.force_login(self.other)
+        self.assertEqual(other_browser.get(reverse("live_control", args=[live.pk])).status_code, 404)
+        self.assertNotIn("active_tenant_id", other_browser.session)
+        self.membership.is_active = False
+        self.membership.save(update_fields=["is_active"])
+        self.client.logout()
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get(reverse("live_control", args=[live.pk])).status_code, 404)
+        self.assertNotIn("active_tenant_id", self.client.session)
+
     def test_anonymous_and_csrf_writes(self):
         live = self.make_live()
         self.assertEqual(Client().post(reverse("live_action", args=[live.pk, "start"])).status_code, 302)
@@ -224,3 +248,89 @@ class LiveSessionTests(TestCase):
         page = self.client.get(reverse("live_control", args=[live.pk]))
         self.assertEqual(page.context["participants"], 1)
         self.assertEqual(page.context["answered"], 0)
+
+    def test_http_fallback_refreshes_authenticated_participant_presence(self):
+        live = self.make_live()
+        browser, participant = self.join(live)
+        remove(live.pk, participant.pk, "http")
+        self.assertNotIn(participant.pk, participant_ids(live.pk))
+        status = browser.get(reverse("live_participant_status", args=[live.pin]))
+        self.assertEqual(status.status_code, 200)
+        self.assertIn(participant.pk, participant_ids(live.pk))
+        self.assertEqual(Client().get(reverse("live_participant_status", args=[live.pin])).status_code, 404)
+
+    def test_three_independent_http_participants_vote_and_smartflow_advances(self):
+        live = self.make_live()
+        configure_session(live.pk, mode="all_answered", finish_after_last=True)
+        browsers = [self.join(live, f"Pessoa {index}") for index in range(3)]
+        for browser, _ in browsers:
+            self.assertEqual(browser.get(reverse("live_participant_status", args=[live.pin])).status_code, 200)
+        self.assertEqual(online_count(live.pk), 3)
+        transition(live.pk, "start")
+        live.refresh_from_db()
+        self.assertEqual(live.eligibilities.filter(question=live.current_question).count(), 3)
+        choice = live.current_question.choices.first()
+        for browser, participant in browsers:
+            browser.post(reverse("live_vote", args=[live.pin]), {"choice": str(choice.pk)})
+            browser.post(reverse("live_vote", args=[live.pin]), {"choice": str(choice.pk)})
+            self.assertEqual(Response.objects.filter(participant=participant).count(), 1)
+        live.refresh_from_db()
+        self.assertEqual(live.current_question.order, 1)
+        self.assertEqual(Response.objects.filter(session=live).count(), 3)
+
+    def test_empty_question_can_include_present_participants_once(self):
+        live = self.make_live()
+        configure_session(live.pk, mode="all_answered")
+        transition(live.pk, "start")
+        live.refresh_from_db()
+        self.assertEqual(live.eligibilities.filter(question=live.current_question).count(), 0)
+        browser, participant = self.join(live)
+        self.assertContains(self.client.get(reverse("live_control", args=[live.pk])), "Incluir presentes nesta pergunta")
+        response = self.client.post(reverse("live_action", args=[live.pk, "reopen_empty"]))
+        self.assertEqual(response.status_code, 302)
+        live.refresh_from_db()
+        self.assertEqual(live.eligibilities.filter(question=live.current_question, participant=participant).count(), 1)
+        self.client.post(reverse("live_action", args=[live.pk, "reopen_empty"]))
+        self.assertEqual(live.eligibilities.filter(question=live.current_question).count(), 1)
+        choice = live.current_question.choices.first()
+        browser.post(reverse("live_vote", args=[live.pin]), {"choice": str(choice.pk)})
+        live.refresh_from_db()
+        self.assertEqual(live.current_question.order, 1)
+
+    def test_lobby_configuration_is_visible_and_persisted_from_form(self):
+        live = self.make_live()
+        page = self.client.get(reverse("live_control", args=[live.pk]))
+        self.assertContains(page, 'id="configuracao"')
+        self.assertContains(page, "SmartFlow · todos os elegíveis")
+        self.assertContains(page, "executor de prazos")
+        response = self.client.post(reverse("live_configure", args=[live.pk]), {
+            "advance_mode": "all_answered", "timeout_seconds": "30",
+            "publish_results": "automatic", "finish_after_last": "manual",
+        })
+        self.assertEqual(response.status_code, 302)
+        live.refresh_from_db()
+        self.assertEqual(live.advance_mode, LiveSession.AdvanceMode.ALL_ANSWERED)
+        self.assertEqual(live.timeout_seconds, 30)
+        self.assertTrue(live.publish_results_automatically)
+        self.assertFalse(live.finish_after_last)
+        self.client.post(reverse("live_action", args=[live.pk, "start"]))
+        live.refresh_from_db()
+        self.assertIsNotNone(live.question_deadline)
+        self.assertNotContains(self.client.get(reverse("live_control", args=[live.pk])), 'id="configuracao"')
+
+    def test_manual_timeout_and_automatic_results_follow_saved_policy(self):
+        live = self.make_live()
+        self.client.post(reverse("live_configure", args=[live.pk]), {
+            "advance_mode": "manual", "timeout_seconds": "15",
+            "publish_results": "automatic", "finish_after_last": "manual",
+        })
+        live.refresh_from_db()
+        self.assertEqual(live.timeout_seconds, 15)
+        self.assertFalse(live.finish_after_last)
+        self.client.post(reverse("live_action", args=[live.pk, "start"]))
+        live.refresh_from_db()
+        self.assertIsNotNone(live.question_deadline)
+        self.client.post(reverse("live_action", args=[live.pk, "close"]))
+        live.refresh_from_db()
+        self.assertEqual(live.state, LiveSession.State.RESULTS)
+        self.assertTrue(live.show_results)

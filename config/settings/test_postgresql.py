@@ -49,6 +49,8 @@ DATABASES = {"default": {
 }}
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+MIVOTE_PRESENCE_NAMESPACE = "mivote:testpg:presence"
+MIVOTE_PRESENCE_REDIS_URL = ""
 
 from config.test_safety import validate_configured_test_target  # noqa: E402
 

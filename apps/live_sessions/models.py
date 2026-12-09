@@ -16,8 +16,8 @@ class LiveSession(models.Model):
 
     class AdvanceMode(models.TextChoices):
         MANUAL = "manual", "Manual"
-        ALL_ANSWERED = "all_answered", "Todos responderam (futuro)"
-        TIMER = "timer", "Temporizador (futuro)"
+        ALL_ANSWERED = "all_answered", "Todos os elegíveis responderam"
+        TIMER = "timer", "Elegíveis ou prazo"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     tenant = models.ForeignKey("tenants.Tenant", on_delete=models.PROTECT, related_name="live_sessions")
@@ -28,6 +28,10 @@ class LiveSession(models.Model):
     current_question = models.ForeignKey("SessionQuestion", on_delete=models.SET_NULL, null=True, blank=True, related_name="current_in_sessions")
     advance_mode = models.CharField(max_length=16, choices=AdvanceMode.choices, default=AdvanceMode.MANUAL)
     show_results = models.BooleanField(default=False)
+    publish_results_automatically = models.BooleanField(default=False)
+    finish_after_last = models.BooleanField(default=True)
+    timeout_seconds = models.PositiveSmallIntegerField(null=True, blank=True)
+    question_deadline = models.DateTimeField(null=True, blank=True)
     revision = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     started_at = models.DateTimeField(null=True, blank=True)
@@ -37,7 +41,8 @@ class LiveSession(models.Model):
         indexes = [models.Index(fields=["tenant", "created_at"], name="live_tenant_created")]
         constraints = [
             models.UniqueConstraint(fields=["pin"], condition=Q(state__in=["lobby", "open", "closed", "results"]), name="unique_active_live_pin"),
-            models.CheckConstraint(condition=Q(advance_mode="manual"), name="active_manual_advance_only"),
+            models.CheckConstraint(condition=Q(advance_mode__in=["manual", "all_answered", "timer"]), name="valid_live_advance_mode"),
+            models.CheckConstraint(condition=Q(timeout_seconds__isnull=True) | Q(timeout_seconds__gte=5, timeout_seconds__lte=3600), name="valid_live_timeout"),
         ]
 
 
@@ -92,3 +97,17 @@ class Response(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=["participant", "question"], name="unique_participant_question_response")]
         indexes = [models.Index(fields=["session", "question"], name="response_session_question")]
+
+
+class EligibleParticipant(models.Model):
+    """Conjunto congelado ao abrir a pergunta; desconexão não o altera."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    session = models.ForeignKey(LiveSession, on_delete=models.CASCADE, related_name="eligibilities")
+    question = models.ForeignKey(SessionQuestion, on_delete=models.CASCADE, related_name="eligibilities")
+    participant = models.ForeignKey(Participant, on_delete=models.CASCADE, related_name="eligibilities")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["question", "participant"], name="unique_question_eligible")]
+        indexes = [models.Index(fields=["session", "question"], name="eligible_session_question")]
