@@ -5,6 +5,9 @@ __pycache__/
 .env.*
 !.env.example
 .dev-local/
+.demo-local/
+deploy/demo/demo.env
+deploy/demo/redis.conf
 .beta-redis.*/
 db.sqlite3
 *.sqlite3

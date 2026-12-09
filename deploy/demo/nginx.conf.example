@@ -1,0 +1,32 @@
+# Exemplo de origem isolada para o Cloudflare Tunnel. O operador deve
+# conferir a configuração atual e preservar a regra de HTTP 403 direto.
+# Incluir no contexto http do Nginx; não ativar junto ao vhost antigo.
+map $http_upgrade $mivote_demo_connection_upgrade {
+    default upgrade;
+    '' close;
+}
+
+server {
+    listen 127.0.0.1:8084;
+    server_name mivote.miroutepe.com.br;
+    access_log off;
+
+    location /admin/ {
+        return 404;
+    }
+
+    location /static/ {
+        alias /var/www/mivote_demo/staticfiles/;
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:8083;
+        proxy_http_version 1.1;
+        proxy_set_header Host mivote.miroutepe.com.br;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $mivote_demo_connection_upgrade;
+        proxy_read_timeout 75s;
+    }
+}

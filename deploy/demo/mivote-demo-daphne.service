@@ -1,0 +1,22 @@
+[Unit]
+Description=MiVote Demo ASGI
+After=network.target postgresql.service mivote-demo-redis.service
+Requires=mivote-demo-redis.service
+
+[Service]
+Type=simple
+User=mivote-demo
+Group=mivote-demo
+WorkingDirectory=/var/www/mivote_demo
+EnvironmentFile=/etc/mivote-demo/demo.env
+ExecStart=/var/www/mivote_demo/.venv/bin/daphne -b 127.0.0.1 -p 8083 config.asgi:application
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

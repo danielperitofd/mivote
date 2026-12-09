@@ -86,3 +86,7 @@ O fallback HTTP renova presença autenticada do participante, inclusive com a ab
 ## Missão Beta 01 — pacote de publicação preparado
 
 A prioridade passa a Beta privada em VPS independente; novos módulos comerciais, relatórios avançados e CEO completo ficam suspensos. O checkout recebeu settings Beta isoladas, cadastro público fechado, cache/Channels Redis dedicados, comando de convite, modelos Nginx/Systemd/Redis, scripts de pré-verificação e testes isolados de Redis/WSS, além de roteiro funcional SQLite. Nenhum serviço, DNS, banco persistente ou ambiente externo foi alterado. A publicação permanece condicionada aos gates de handshake real, Redis entre processos, PostgreSQL concorrente, SMTP, HTTPS/WSS, QR externo, executor de prazos, backup/restauração e integridade do novo sistema operacional. Consulte `BETA_DEPLOYMENT.md`.
+
+## Beta 02 — demonstração temporária preparada
+
+O pacote `config.settings.demo`, o comando `create_demo_presenter`, modelos em `deploy/demo/`, o preflight e os testes foram preparados no checkout DEV para uma instalação futura independente em `/var/www/mivote_demo`. Não houve implantação nem mudança de banco, Redis, Nginx, Cloudflare ou serviços. A demonstração no servidor atual é restrita ao proprietário, pois a integridade das permissões do Ubuntu é insuficiente para clientes reais. Consulte `DEMO_DEPLOYMENT.md` para a sequência operacional, gates e rollback.

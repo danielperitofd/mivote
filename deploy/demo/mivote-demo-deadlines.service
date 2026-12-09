@@ -1,0 +1,17 @@
+[Unit]
+Description=MiVote Demo deadline processor
+After=postgresql.service mivote-demo-redis.service
+Requires=mivote-demo-redis.service
+
+[Service]
+Type=oneshot
+User=mivote-demo
+Group=mivote-demo
+WorkingDirectory=/var/www/mivote_demo
+EnvironmentFile=/etc/mivote-demo/demo.env
+ExecStart=/var/www/mivote_demo/.venv/bin/python manage.py process_live_deadlines --settings=config.settings.demo
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+UMask=0077

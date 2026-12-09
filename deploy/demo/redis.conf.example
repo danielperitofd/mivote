@@ -1,0 +1,9 @@
+# Instalar como /etc/mivote-demo/redis.conf com permissões 600.
+# Substituir o segredo fora do Git. Nunca apontar para a porta 6379.
+bind 127.0.0.1
+protected-mode yes
+port 6381
+requirepass REPLACE_WITH_DEMO_REDIS_PASSWORD
+save ""
+appendonly no
+loglevel notice

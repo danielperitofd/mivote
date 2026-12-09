@@ -1,0 +1,18 @@
+[Unit]
+Description=MiVote Demo dedicated Redis
+After=network.target
+
+[Service]
+Type=simple
+User=mivote-demo
+Group=mivote-demo
+ExecStart=/usr/bin/redis-server /etc/mivote-demo/redis.conf --daemonize no
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

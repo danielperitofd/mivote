@@ -1,0 +1,12 @@
+[Unit]
+Description=Process MiVote Demo deadlines
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=5s
+AccuracySec=1s
+Persistent=true
+Unit=mivote-demo-deadlines.service
+
+[Install]
+WantedBy=timers.target
