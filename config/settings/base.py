@@ -69,6 +69,7 @@ TEMPLATES = [{
         "django.template.context_processors.request",
         "django.contrib.auth.context_processors.auth",
         "django.contrib.messages.context_processors.messages",
+        "apps.accounts.context_processors.access_options",
     ]},
 }]
 WSGI_APPLICATION = "config.wsgi.application"
@@ -84,6 +85,9 @@ ACCOUNT_USER_MODEL_EMAIL_FIELD = "email"
 ACCOUNT_LOGIN_METHODS = {"email"}
 ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
 ACCOUNT_EMAIL_VERIFICATION = "mandatory"
+ACCOUNT_ADAPTER = "apps.accounts.adapters.MiVoteAccountAdapter"
+MIVOTE_PRESENTER_SIGNUP_OPEN = True
+MIVOTE_GOOGLE_LOGIN_ENABLED = True
 SOCIALACCOUNT_AUTO_SIGNUP = True
 SOCIALACCOUNT_ADAPTER = "apps.accounts.adapters.MiVoteSocialAccountAdapter"
 SOCIALACCOUNT_EMAIL_AUTHENTICATION = False

@@ -82,3 +82,7 @@ Foram adicionados roteamento ASGI/Channels, consumers autorizados por papel, gru
 ## Missão 07.3 — presença, elegibilidade e gate de Beta privada
 
 O fallback HTTP renova presença autenticada do participante, inclusive com a aba oculta, e a UI distingue HTTP funcional de reconexão e ausência de servidor. A pergunta sem elegíveis oferece recuperação explícita sob lock, somente antes de qualquer elegibilidade ou voto. Testes SQLite automatizam três participantes independentes, voto único e avanço SmartFlow. Handshake real de navegador, Redis compartilhado isolado, concorrência PostgreSQL, HTTPS/WSS, QR externo e executor de prazos permanecem gates antes de Beta privada; consulte `SMARTFLOW.md`.
+
+## Missão Beta 01 — pacote de publicação preparado
+
+A prioridade passa a Beta privada em VPS independente; novos módulos comerciais, relatórios avançados e CEO completo ficam suspensos. O checkout recebeu settings Beta isoladas, cadastro público fechado, cache/Channels Redis dedicados, comando de convite, modelos Nginx/Systemd/Redis, scripts de pré-verificação e testes isolados de Redis/WSS, além de roteiro funcional SQLite. Nenhum serviço, DNS, banco persistente ou ambiente externo foi alterado. A publicação permanece condicionada aos gates de handshake real, Redis entre processos, PostgreSQL concorrente, SMTP, HTTPS/WSS, QR externo, executor de prazos, backup/restauração e integridade do novo sistema operacional. Consulte `BETA_DEPLOYMENT.md`.

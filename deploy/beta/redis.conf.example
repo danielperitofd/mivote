@@ -1,0 +1,11 @@
+# Instância exclusiva da VPS Beta. Instalar como /etc/mivote-beta/redis.conf (600).
+bind 127.0.0.1
+port 6381
+protected-mode yes
+daemonize no
+save ""
+appendonly no
+maxmemory 64mb
+maxmemory-policy noeviction
+# A instalação deve adicionar uma senha aleatória exclusiva:
+# requirepass REPLACE_WITH_BETA_REDIS_PASSWORD

@@ -1,0 +1,37 @@
+# Revisar certificados e paths na VPS independente antes de instalar.
+map $http_upgrade $connection_upgrade { default upgrade; '' close; }
+
+server {
+    listen 80;
+    server_name beta.mivote.miroutepe.com.br;
+    access_log off;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name beta.mivote.miroutepe.com.br;
+    # URLs de convite carregam PIN; evitar path completo no access log padrão.
+    access_log off;
+    ssl_certificate /etc/letsencrypt/live/beta.mivote.miroutepe.com.br/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/beta.mivote.miroutepe.com.br/privkey.pem;
+
+    client_max_body_size 1m;
+    location /static/ {
+        alias /srv/mivote-beta/current/staticfiles/;
+        access_log off;
+        expires 7d;
+    }
+    # Painel administrativo não faz parte da Beta pública.
+    location /admin/ { return 404; }
+    location / {
+        proxy_pass http://127.0.0.1:8082;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_read_timeout 75s;
+    }
+}

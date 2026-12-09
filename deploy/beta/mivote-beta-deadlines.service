@@ -1,0 +1,17 @@
+[Unit]
+Description=Process MiVote Beta live deadlines
+After=postgresql.service mivote-beta-redis.service
+Requires=mivote-beta-redis.service
+
+[Service]
+Type=oneshot
+User=mivote-beta
+Group=mivote-beta
+WorkingDirectory=/srv/mivote-beta/current
+EnvironmentFile=/etc/mivote-beta/beta.env
+ExecStart=/srv/mivote-beta/current/.venv/bin/python manage.py process_live_deadlines --limit 100
+TimeoutStartSec=20s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict

@@ -1,0 +1,18 @@
+[Unit]
+Description=Dedicated Redis for MiVote private Beta
+After=network.target
+
+[Service]
+Type=simple
+User=mivote-beta
+Group=mivote-beta
+ExecStart=/usr/bin/redis-server /etc/mivote-beta/redis.conf
+Restart=on-failure
+RestartSec=3s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target
