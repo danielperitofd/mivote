@@ -56,7 +56,7 @@ def main():
     parser.add_argument("--wait-event", action="store_true", help="aguarda uma notificação após ação em outro navegador")
     args = parser.parse_args()
     parsed = urlsplit(args.url)
-    if parsed.scheme not in ("ws", "wss") or not parsed.hostname or not parsed.path.startswith("/ws/live/"):
+    if parsed.scheme not in ("ws", "wss") or not parsed.hostname or not (parsed.path.startswith("/ws/live/") or parsed.path.startswith("/ws/participant/")):
         parser.error("URL WebSocket MiVote inválida")
     if parsed.scheme == "ws" and parsed.hostname not in ("127.0.0.1", "localhost"):
         parser.error("WS sem TLS só é permitido em loopback")

@@ -13,6 +13,7 @@ urlpatterns = [
     path("<uuid:presentation_id>/questions/new/", views.question_create, name="question_create"),
     path("<uuid:presentation_id>/questions/reorder/", views.question_reorder, name="question_reorder"),
     path("<uuid:presentation_id>/questions/<uuid:question_id>/update/", views.question_update, name="question_update"),
+    path("<uuid:presentation_id>/questions/<uuid:question_id>/save-content/", views.question_save_content, name="question_save_content"),
     path("<uuid:presentation_id>/questions/<uuid:question_id>/duplicate/", views.question_duplicate, name="question_duplicate"),
     path("<uuid:presentation_id>/questions/<uuid:question_id>/delete/", views.question_delete, name="question_delete"),
     path("<uuid:presentation_id>/questions/<uuid:question_id>/move/", views.question_move, name="question_move"),

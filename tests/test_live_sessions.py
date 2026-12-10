@@ -259,6 +259,16 @@ class LiveSessionTests(TestCase):
         self.assertIn(participant.pk, participant_ids(live.pk))
         self.assertEqual(Client().get(reverse("live_participant_status", args=[live.pin])).status_code, 404)
 
+    def test_participant_path_needs_no_account_and_private_control_stays_closed(self):
+        live = self.make_live()
+        browser = Client()
+        self.assertEqual(browser.get(reverse("join")).status_code, 200)
+        self.assertEqual(browser.get(reverse("live_join", args=[live.pin])).status_code, 200)
+        self.assertEqual(browser.get(reverse("live_control", args=[live.pk])).status_code, 302)
+        self.assertEqual(browser.get(reverse("live_participant_status", args=[live.pin])).status_code, 404)
+        self.assertEqual(browser.post(reverse("live_join", args=[live.pin]), {"pin": live.pin}).status_code, 302)
+        self.assertContains(browser.get(reverse("live_room", args=[live.pin])), f'/ws/participant/{live.pk}/')
+
     def test_three_independent_http_participants_vote_and_smartflow_advances(self):
         live = self.make_live()
         configure_session(live.pk, mode="all_answered", finish_after_last=True)

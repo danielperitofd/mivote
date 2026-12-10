@@ -21,7 +21,11 @@ class LiveWebSocketProtocolTests(SimpleTestCase):
 
     def test_participant_route_and_origin_policy(self):
         live_id = uuid4()
-        self.assertIsNotNone(websocket_urlpatterns[0].pattern.regex.fullmatch(f"ws/live/{live_id}/participant/"))
+        self.assertIsNotNone(websocket_urlpatterns[0].pattern.regex.fullmatch(f"ws/participant/{live_id}/"))
+        self.assertEqual(websocket_urlpatterns[0].default_args["audience"], "participant")
+        self.assertIsNone(websocket_urlpatterns[0].pattern.regex.fullmatch(f"ws/live/{live_id}/presenter/"))
+        self.assertIsNotNone(websocket_urlpatterns[1].pattern.regex.fullmatch(f"ws/live/{live_id}/presenter/"))
+        self.assertIsNone(websocket_urlpatterns[1].pattern.regex.fullmatch(f"ws/live/{live_id}/participant/"))
         validator = AllowedHostsOriginValidator(None)
         from urllib.parse import urlparse
         self.assertTrue(validator.valid_origin(urlparse("http://localhost:8095")))

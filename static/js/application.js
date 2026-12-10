@@ -6,12 +6,44 @@
     nav.setAttribute('aria-label', open ? 'Fechar menu' : 'Abrir menu');
   });
   const sidebar = document.querySelector('[data-sidebar-toggle]');
+  sidebar?.setAttribute('aria-expanded', String(!matchMedia('(max-width:760px)').matches));
   sidebar?.addEventListener('click', () => {
     const shell = document.querySelector('#appShell');
     const mobile = matchMedia('(max-width:760px)').matches;
     const open = shell.classList.toggle(mobile ? 'mobile-open' : 'collapsed');
     sidebar.setAttribute('aria-expanded', String(mobile ? open : !open));
+    if (mobile) document.querySelector('[data-sidebar-backdrop]')?.toggleAttribute('hidden', !open);
   });
+  document.querySelector('[data-sidebar-backdrop]')?.addEventListener('click', () => {
+    document.querySelector('#appShell')?.classList.remove('mobile-open');
+    document.querySelector('[data-sidebar-backdrop]').hidden = true;
+    sidebar?.setAttribute('aria-expanded', 'false');
+  });
+  document.querySelectorAll('[data-editor-tab]').forEach(button => button.addEventListener('click', () => {
+    document.querySelectorAll('[data-editor-tab]').forEach(tab => {
+      const active = tab === button;
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-selected', String(active));
+    });
+    document.querySelectorAll('[data-editor-panel]').forEach(panel => {
+      panel.hidden = matchMedia('(max-width:760px)').matches && panel.dataset.editorPanel !== button.dataset.editorTab;
+    });
+  }));
+  if (document.querySelector('[data-editor-tab]') && matchMedia('(max-width:760px)').matches) {
+    document.querySelectorAll('[data-editor-panel]').forEach(panel => { panel.hidden = panel.dataset.editorPanel !== 'questions'; });
+    if (location.search.includes('question=')) document.querySelector('[data-editor-tab="edit"]')?.click();
+  }
+  window.addEventListener('resize', () => {
+    if (!matchMedia('(max-width:760px)').matches) document.querySelectorAll('[data-editor-panel]').forEach(panel => { panel.hidden = false; });
+    else {
+      const active = document.querySelector('[data-editor-tab].active')?.dataset.editorTab || 'questions';
+      document.querySelectorAll('[data-editor-panel]').forEach(panel => { panel.hidden = panel.dataset.editorPanel !== active; });
+    }
+  });
+  document.querySelectorAll('form[data-single-submit]').forEach(form => form.addEventListener('submit', () => {
+    const button = form.querySelector('[type=submit]');
+    if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); }
+  }));
   document.querySelectorAll('[data-preview]').forEach(button => button.addEventListener('click', () => {
     document.querySelectorAll('[data-preview]').forEach(item => {
       const active = item === button;
@@ -56,6 +88,7 @@
     let lastSync = 0;
     let stopped = false;
     let pollInFlight = false;
+    let connectTimeout = null;
     const participantView = !livePoll.dataset.loginUrl;
     const renderedRevision = Number(livePoll.dataset.revision);
     const setStatus = message => { livePoll.textContent = message; };
@@ -65,6 +98,7 @@
       healthy = false;
       clearTimeout(reconnectTimer);
       clearInterval(heartbeatTimer);
+      clearTimeout(connectTimeout);
       const oldSocket = socket;
       socket = null;
       oldSocket?.close();
@@ -79,8 +113,10 @@
     const poll = async () => {
       if ((document.hidden && !participantView) || stopped || pollInFlight) return;
       pollInFlight = true;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 8000);
       try {
-        const response = await fetch(livePoll.dataset.livePoll, {credentials: 'same-origin', cache: 'no-store'});
+        const response = await fetch(livePoll.dataset.livePoll, {credentials: 'same-origin', cache: 'no-store', signal: controller.signal});
         if (response.redirected && livePoll.dataset.loginUrl && new URL(response.url).pathname === livePoll.dataset.loginUrl) {
           stopSync('Sua autenticação expirou.', true);
           return;
@@ -94,7 +130,10 @@
           return;
         }
         if (!response.ok) throw new Error('Consulta indisponível');
-        if (!response.headers.get('content-type')?.includes('application/json')) throw new Error('Resposta inesperada');
+        if (!response.headers.get('content-type')?.includes('application/json')) {
+          stopSync('O acesso à sessão precisa ser renovado. Abra novamente o link de participação.');
+          return;
+        }
         const state = await response.json();
         failures = 0;
         lastSync = Date.now();
@@ -104,15 +143,21 @@
         failures += 1;
         if (failures > 1) setStatus('Sem conexão com o servidor. Verifique a rede e tente recarregar.');
       } finally {
+        clearTimeout(timeout);
         pollInFlight = false;
       }
     };
     const connect = () => {
       if (stopped || !livePoll.dataset.liveWs || !('WebSocket' in window) || socket) return;
       const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:';
-      socket = new WebSocket(`${scheme}//${location.host}${livePoll.dataset.liveWs}`);
+      try { socket = new WebSocket(`${scheme}//${location.host}${livePoll.dataset.liveWs}`); }
+      catch { socket = null; poll(); return; }
       setStatus('Conectando em tempo real…');
+      connectTimeout = setTimeout(() => {
+        if (socket?.readyState === WebSocket.CONNECTING) socket.close();
+      }, 8000);
       socket.onopen = () => {
+        clearTimeout(connectTimeout);
         healthy = true;
         attempts = 0;
         setStatus('Conectado em tempo real');
@@ -130,6 +175,7 @@
         } catch { setStatus('Evento inválido. Sincronizando por HTTP.'); poll(); }
       };
       socket.onclose = event => {
+        clearTimeout(connectTimeout);
         socket = null;
         healthy = false;
         clearInterval(heartbeatTimer);
@@ -139,15 +185,15 @@
           return;
         }
         setStatus('Reconectando em tempo real…');
-        if (attempts < 8) {
-          const delay = Math.min(30000, 1000 * 2 ** attempts) + Math.random() * 500;
-          attempts += 1;
-          reconnectTimer = setTimeout(connect, delay);
-        } else poll();
+        poll();
+        const delay = attempts < 8 ? Math.min(30000, 1000 * 2 ** attempts) + Math.random() * 500 : 60000;
+        attempts += 1;
+        reconnectTimer = setTimeout(connect, delay);
       };
       socket.onerror = () => socket?.close();
     };
     connect();
+    poll();
     setInterval(() => {
       if (!stopped && (!healthy || Date.now() - lastSync > 60000)) poll();
     }, 5000);

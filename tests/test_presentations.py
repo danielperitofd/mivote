@@ -44,6 +44,16 @@ class PresentationTests(TestCase):
         self.assertEqual(response.context["presentation_count"], 0)
         self.assertEqual(response.context["question_count"], 0)
 
+    def test_mobile_shell_and_first_name_render(self):
+        self.owner.first_name = "Ana"
+        self.owner.save(update_fields=["first_name"])
+        self.assertContains(self.client.get(reverse("workspace")), "Olá, Ana.")
+        row = self.create()
+        self.assertContains(self.client.get(reverse("presentation_list")), 'class="table-wrap presentation-list"')
+        editor = self.client.get(reverse("presentation_editor", args=[row.pk]))
+        self.assertContains(editor, 'data-editor-tab="questions"')
+        self.assertContains(editor, 'data-sidebar-backdrop')
+
     def test_create_list_edit_duplicate_delete_presentation(self):
         row = self.create()
         self.assertEqual(row.tenant, self.tenant)
@@ -79,6 +89,25 @@ class PresentationTests(TestCase):
         self.assertEqual(question.choices.count(), 2)
         self.client.post(reverse("question_delete", args=[row.pk, duplicate.pk]))
         self.assertEqual(row.questions.count(), 1)
+
+    def test_combined_question_save_is_atomic_and_tenant_scoped(self):
+        row = self.create()
+        question = self.question(row)
+        choices = list(question.choices.order_by("order"))
+        url = reverse("question_save_content", args=[row.pk, question.pk])
+        payload = {"text": "Pergunta revisada", **{f"choice_{choice.pk}": f"Opção {index}" for index, choice in enumerate(choices)}}
+        self.assertEqual(self.client.post(url, payload).status_code, 302)
+        question.refresh_from_db()
+        self.assertEqual(question.text, "Pergunta revisada")
+        self.assertEqual(list(question.choices.order_by("order").values_list("text", flat=True)), ["Opção 0", "Opção 1"])
+        self.client.post(url, {**payload, f"choice_{choices[1].pk}": ""})
+        question.refresh_from_db()
+        self.assertEqual(question.text, "Pergunta revisada")
+        self.assertEqual(question.choices.get(pk=choices[1].pk).text, "Opção 1")
+        foreign_browser = Client()
+        foreign_browser.force_login(self.other)
+        self.assertEqual(foreign_browser.post(url, payload).status_code, 404)
+        self.assertEqual(Client().post(url, payload).status_code, 302)
 
     def test_question_and_choice_deletion_require_confirmed_post(self):
         row = self.create()

@@ -90,3 +90,7 @@ A prioridade passa a Beta privada em VPS independente; novos módulos comerciais
 ## Beta 02 — demonstração temporária preparada
 
 O pacote `config.settings.demo`, o comando `create_demo_presenter`, modelos em `deploy/demo/`, o preflight e os testes foram preparados no checkout DEV para uma instalação futura independente em `/var/www/mivote_demo`. Não houve implantação nem mudança de banco, Redis, Nginx, Cloudflare ou serviços. A demonstração no servidor atual é restrita ao proprietário, pois a integridade das permissões do Ubuntu é insuficiente para clientes reais. Consulte `DEMO_DEPLOYMENT.md` para a sequência operacional, gates e rollback.
+
+## Missão 08 — acesso de participantes preparado
+
+O fluxo anônimo por PIN/QR permanece no backend; sala, status, voto e WebSocket exigem identidade vinculada à sessão Django. O WebSocket do participante ganhou caminho próprio `/ws/participant/<uuid>/`, separado dos caminhos privados do apresentador e telão. `PARTICIPANT_ACCESS.md` inventaria rotas, arquivos estáticos, política Access futura e gates de rate limiting, WSS e infraestrutura. Nenhuma proteção Cloudflare ativa foi alterada; a liberação externa continua bloqueada.

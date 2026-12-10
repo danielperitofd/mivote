@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import Count
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -150,6 +151,28 @@ def question_update(request, presentation_id, question_id):
         messages.success(request, "Pergunta salva.")
     else:
         messages.error(request, "Informe um enunciado válido de até 240 caracteres.")
+    return redirect(_editor_url(presentation_id, question.pk))
+
+
+@login_required
+@require_POST
+def question_save_content(request, presentation_id, question_id):
+    # A autorização antecede qualquer escrita; cada alternativa pertence à pergunta
+    # do tenant ativo e toda a alteração é confirmada numa única transação.
+    question = question_for_request(request, presentation_id, question_id, write=True)
+    choices = list(question.choices.order_by("order"))
+    question_form = QuestionForm(request.POST, instance=question)
+    choice_forms = [ChoiceForm({"text": request.POST.get(f"choice_{choice.pk}", "")}, instance=choice)
+                    for choice in choices]
+    if not question_form.is_valid() or not all(form.is_valid() for form in choice_forms):
+        messages.error(request, "Revise o enunciado e todas as alternativas antes de salvar.")
+        return redirect(_editor_url(presentation_id, question.pk))
+    with transaction.atomic():
+        question_form.save()
+        for form in choice_forms:
+            form.save()
+        mark_draft(question.presentation_id)
+    messages.success(request, "Pergunta e alternativas salvas.")
     return redirect(_editor_url(presentation_id, question.pk))
 
 
