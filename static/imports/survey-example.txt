@@ -1,0 +1,11 @@
+MIVOTE-IMPORT-V1
+MODE: SURVEY
+TITLE: Pesquisa de opinião
+DESCRIPTION: Exemplo de enquete sem resposta correta
+
+---QUESTION---
+TEXT: Qual tema você gostaria de explorar?
+CHOICE: Tecnologia
+CHOICE: Educação
+CHOICE: Sustentabilidade
+---END---

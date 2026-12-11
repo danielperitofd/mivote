@@ -80,3 +80,12 @@ class Choice(models.Model):
     def clean(self):
         if not self.text or not self.text.strip():
             raise ValidationError({"text": "Informe o texto da alternativa."})
+
+
+class ImportReceipt(models.Model):
+    """One durable completion record per signed preview, preventing double submit."""
+    nonce = models.UUIDField(primary_key=True)
+    tenant = models.ForeignKey("tenants.Tenant", on_delete=models.PROTECT)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    presentation = models.ForeignKey(Presentation, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)

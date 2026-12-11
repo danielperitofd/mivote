@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Feature, Plan, PlanFeature
+from .models import Feature, Plan, PlanFeature, TenantFeatureGrant
 
 
 @admin.register(Plan)
@@ -23,3 +23,9 @@ class PlanFeatureAdmin(admin.ModelAdmin):
     list_filter = ("plan", "enabled")
     search_fields = ("plan__code", "feature__code")
     autocomplete_fields = ("plan", "feature")
+
+
+@admin.register(TenantFeatureGrant)
+class TenantFeatureGrantAdmin(admin.ModelAdmin):
+    list_display = ("tenant", "feature", "enabled", "limit")
+    search_fields = ("tenant__name", "feature__code")

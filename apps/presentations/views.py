@@ -1,19 +1,27 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.core.exceptions import ValidationError, PermissionDenied
+from django.core.signing import BadSignature, SignatureExpired
+from django.db import transaction, IntegrityError
+from django.core import signing
+from django.utils.crypto import constant_time_compare
+import hashlib
+import uuid
 from django.db.models import Count
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from .access import active_tenant, choice_for_request, presentation_for_request, question_for_request, WRITE_ROLES
-from .forms import ChoiceForm, PresentationForm, QuestionForm
+from .forms import ChoiceForm, PresentationForm, QuestionForm, PresentationImportForm
 from .models import Choice, Presentation, Question
+from .importer import parse_import, revise_import
+from .models import ImportReceipt
+from apps.billing.entitlements import feature_limit
 from .services import (
     add_choice, create_question, delete_choice, delete_question, duplicate_presentation,
     duplicate_question, reorder_choices, reorder_questions,
-    mark_draft,
+    mark_draft, save_imported_presentation,
 )
 
 
@@ -41,7 +49,7 @@ def _editor_url(presentation_id, question_id=None):
 def presentation_list(request):
     tenant = active_tenant(request)
     rows = Presentation.objects.filter(tenant=tenant).annotate(question_count=Count("questions"))
-    return render(request, "presentations/list.html", {"tenant": tenant, "presentations": rows, "can_edit": _can_write(request, tenant)})
+    return render(request, "presentations/list.html", {"tenant": tenant, "presentations": rows, "can_edit": _can_write(request, tenant), "can_import": _can_write(request, tenant) and feature_limit(tenant, "bulk_question_import")[0]})
 
 
 @login_required
@@ -56,7 +64,7 @@ def presentation_create(request):
         row.save()
         messages.success(request, "Apresentação criada.")
         return redirect("presentation_editor", presentation_id=row.pk)
-    return render(request, "presentations/create.html", {"tenant": tenant, "form": form})
+    return render(request, "presentations/create.html", {"tenant": tenant, "form": form, "can_import": feature_limit(tenant, "bulk_question_import")[0]})
 
 
 @login_required
@@ -68,7 +76,7 @@ def presentation_editor(request, presentation_id):
     selected = next((q for q in questions if str(q.pk) == selected_id), questions[0] if questions else None)
     return render(request, "presentations/editor.html", {
         "tenant": row.tenant, "presentation": row, "questions": questions, "selected": selected,
-        "can_edit": _can_write(request, row.tenant), "presentation_form": PresentationForm(instance=row),
+        "can_edit": _can_write(request, row.tenant), "can_import": _can_write(request, row.tenant) and feature_limit(row.tenant, "bulk_question_import")[0], "presentation_form": PresentationForm(instance=row),
         "question_form": QuestionForm(instance=selected) if selected else None,
         "selected_progress": round((selected.order + 1) / len(questions) * 100) if selected else 0,
         "quiz": row.kind == Presentation.Kind.QUIZ,
@@ -312,3 +320,68 @@ def choice_move(request, presentation_id, question_id, choice_id):
         reorder_choices(choice.question, ids)
         messages.success(request, "Ordem das alternativas atualizada.")
     return redirect(_editor_url(presentation_id, question_id))
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def presentation_import(request, presentation_id=None):
+    existing = presentation_for_request(request, presentation_id, write=True) if presentation_id else None
+    tenant = existing.tenant if existing else active_tenant(request, write=True)
+    enabled, plan_limit = feature_limit(tenant, "bulk_question_import")
+    if not enabled:
+        raise PermissionDenied("MiVote Express indisponível neste workspace.")
+    form = PresentationImportForm(request.POST or None, request.FILES or None)
+    preview = None
+    token = None
+    source = ""
+    if request.method == "POST" and form.is_valid():
+        source = form.cleaned_data["source"]
+        try:
+            draft = parse_import(source)
+            if existing and existing.kind != (Presentation.Kind.QUIZ if draft.mode == "QUIZ" else Presentation.Kind.OPINION):
+                raise ValidationError("A modalidade do arquivo deve corresponder à apresentação existente.")
+            current_count = existing.questions.count() if existing else 0
+            if plan_limit is not None and current_count + len(draft.questions) > plan_limit:
+                raise ValidationError(f"O limite deste workspace é {plan_limit} perguntas por apresentação.")
+            identity = {"hash": hashlib.sha256(source.encode("utf-8")).hexdigest(),
+                        "user": str(request.user.pk), "tenant": str(tenant.pk),
+                        "target": str(existing.pk) if existing else ""}
+            if request.POST.get("action") == "confirm":
+                try:
+                    checked = signing.loads(request.POST.get("preview_token", ""),
+                                            salt="mivote-import-v1", max_age=1200)
+                except (BadSignature, SignatureExpired) as exc:
+                    raise ValidationError("Prévia expirada ou inválida. Revise e confirme novamente.") from exc
+                if any(not constant_time_compare(str(checked.get(key, "")), value) for key, value in identity.items()):
+                    raise ValidationError("O conteúdo mudou após a prévia. Revise e confirme novamente.")
+                try:
+                    nonce = uuid.UUID(checked["nonce"])
+                except (KeyError, ValueError, TypeError) as exc:
+                    raise ValidationError("Prévia inválida. Revise e confirme novamente.") from exc
+                completed = ImportReceipt.objects.filter(nonce=nonce, user=request.user, tenant=tenant).first()
+                if completed:
+                    messages.info(request, "Esta importação já foi concluída.")
+                    return redirect("presentation_editor", presentation_id=completed.presentation_id)
+                if existing and request.POST.get("confirm_existing") != "yes":
+                    raise ValidationError("Confirme que deseja acrescentar perguntas e atualizar título e descrição.")
+                preview = revise_import(draft, request.POST)
+                try:
+                    row = save_imported_presentation(preview, tenant, request.user, existing, receipt_nonce=nonce)
+                except IntegrityError:
+                    completed = ImportReceipt.objects.filter(nonce=nonce, user=request.user, tenant=tenant).first()
+                    if not completed:
+                        raise
+                    row = completed.presentation
+                messages.success(request, f"{len(preview.questions)} perguntas importadas. Revise o rascunho no editor.")
+                return redirect("presentation_editor", presentation_id=row.pk)
+            preview = draft
+            token = signing.dumps({**identity, "nonce": str(uuid.uuid4())}, salt="mivote-import-v1")
+        except ValidationError as exc:
+            form.add_error(None, exc)
+            preview = None
+    return render(request, "presentations/import.html", {
+        "tenant": tenant, "existing": existing, "form": form, "preview": preview,
+        "preview_token": token, "source": source,
+        "breadcrumb": "MiVote Express", "breadcrumb_section": "Apresentações",
+        "breadcrumb_section_url": "presentation_list",
+    })

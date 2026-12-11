@@ -5,6 +5,8 @@ from . import views
 urlpatterns = [
     path("", views.presentation_list, name="presentation_list"),
     path("new/", views.presentation_create, name="presentation_create"),
+    path("import/", views.presentation_import, name="presentation_import"),
+    path("<uuid:presentation_id>/import/", views.presentation_import, name="presentation_import_existing"),
     path("<uuid:presentation_id>/", views.presentation_editor, name="presentation_editor"),
     path("<uuid:presentation_id>/update/", views.presentation_update, name="presentation_update"),
     path("<uuid:presentation_id>/delete/", views.presentation_delete, name="presentation_delete"),

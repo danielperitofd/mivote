@@ -1,0 +1,12 @@
+MIVOTE-IMPORT-V1
+MODE: QUIZ
+TITLE: Fundamentos de Redes
+DESCRIPTION: Questionário introdutório
+
+---QUESTION---
+TEXT: O que significa IP?
+CHOICE: Internet Protocol
+CHOICE: Internal Process
+CHOICE: Integrated Port
+CORRECT: 1
+---END---

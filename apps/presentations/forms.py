@@ -44,3 +44,30 @@ class ChoiceForm(forms.ModelForm):
         if not value:
             raise forms.ValidationError("Informe a alternativa.")
         return value
+
+
+class PresentationImportForm(forms.Form):
+    source_text = forms.CharField(required=False, strip=False, widget=forms.Textarea(attrs={"rows": 14, "spellcheck": "false"}), label="Texto estruturado")
+    source_file = forms.FileField(required=False, widget=forms.ClearableFileInput(attrs={"accept": ".txt,.md"}), label="Arquivo .txt ou .md")
+
+    def clean(self):
+        from .importer import MAX_SOURCE_BYTES
+
+        data = super().clean()
+        source = data.get("source_text", "")
+        upload = data.get("source_file")
+        if bool(source.strip()) == bool(upload):
+            raise forms.ValidationError("Cole o texto ou selecione um arquivo, apenas uma opção por vez.")
+        if upload:
+            if not upload.name.lower().endswith((".txt", ".md")):
+                raise forms.ValidationError("Envie apenas arquivos .txt ou .md.")
+            if upload.size > MAX_SOURCE_BYTES:
+                raise forms.ValidationError("O arquivo excede 256 KiB.")
+            try:
+                source = upload.read().decode("utf-8-sig")
+            except UnicodeDecodeError as exc:
+                raise forms.ValidationError("Salve o arquivo em UTF-8 antes de importar.") from exc
+        if len(source.encode("utf-8")) > MAX_SOURCE_BYTES:
+            raise forms.ValidationError("O texto excede 256 KiB.")
+        data["source"] = source
+        return data

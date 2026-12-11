@@ -1,7 +1,7 @@
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from apps.billing.models import Plan
+from apps.billing.models import Plan, Feature, PlanFeature
 
 
 class Command(BaseCommand):
@@ -17,4 +17,7 @@ class Command(BaseCommand):
             Plan.objects.get_or_create(
                 code=code, defaults={"name": name, "is_published": published},
             )
+        feature, _ = Feature.objects.get_or_create(code="bulk_question_import", defaults={"name": "MiVote Express"})
+        premium = Plan.objects.get(code="premium")
+        PlanFeature.objects.update_or_create(plan=premium, feature=feature, defaults={"enabled": True, "limit": 100})
         self.stdout.write(self.style.SUCCESS("Catálogo mínimo disponível"))

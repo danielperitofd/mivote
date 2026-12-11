@@ -25,3 +25,16 @@ class PlanFeature(models.Model):
             models.UniqueConstraint(fields=["plan", "feature"], name="unique_plan_feature"),
             models.CheckConstraint(condition=Q(enabled=True) | Q(limit__isnull=True), name="disabled_feature_has_no_limit"),
         ]
+
+
+class TenantFeatureGrant(models.Model):
+    """Explicit workspace entitlement without changing the shared plan catalogue."""
+    tenant = models.ForeignKey("tenants.Tenant", on_delete=models.CASCADE, related_name="feature_grants")
+    feature = models.ForeignKey(Feature, on_delete=models.PROTECT)
+    enabled = models.BooleanField(default=True)
+    limit = models.PositiveIntegerField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "feature"], name="unique_tenant_feature_grant"),
+        ]

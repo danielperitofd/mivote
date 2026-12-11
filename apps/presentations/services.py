@@ -120,3 +120,42 @@ def reorder_choices(question, ordered_ids):
     Question.objects.select_for_update().get(pk=question.pk)
     _reorder(Choice, "question_id", question.pk, ordered_ids)
     mark_draft(question.presentation_id)
+
+
+@transaction.atomic
+def save_imported_presentation(draft, tenant, user, existing=None, receipt_nonce=None):
+    """Persist an already validated import in one transaction; append on existing rows."""
+    from django.db.models import Max
+    from .models import Choice, Presentation, Question
+
+    if existing is None:
+        row = Presentation(tenant=tenant, author=user, title=draft.title,
+                           description=draft.description,
+                           kind=Presentation.Kind.QUIZ if draft.mode == "QUIZ" else Presentation.Kind.OPINION)
+        row.full_clean()
+        row.save()
+        start = 0
+    else:
+        row = Presentation.objects.select_for_update().get(pk=existing.pk, tenant=tenant)
+        if row.kind != (Presentation.Kind.QUIZ if draft.mode == "QUIZ" else Presentation.Kind.OPINION):
+            raise ValidationError("A modalidade importada difere da apresentação existente.")
+        row.title = draft.title
+        row.description = draft.description
+        row.status = Presentation.Status.DRAFT
+        row.full_clean()
+        row.save(update_fields=["title", "description", "status", "updated_at"])
+        last_order = row.questions.aggregate(last=Max("order"))["last"]
+        start = 0 if last_order is None else last_order + 1
+    for offset, imported in enumerate(draft.questions):
+        question = Question(presentation=row, text=imported.text, order=start + offset)
+        question.full_clean()
+        question.save()
+        for index, choice_text in enumerate(imported.choices, 1):
+            choice = Choice(question=question, text=choice_text, order=index - 1,
+                            is_correct=imported.correct == index)
+            choice.full_clean()
+            choice.save()
+    if receipt_nonce is not None:
+        from .models import ImportReceipt
+        ImportReceipt.objects.create(nonce=receipt_nonce, tenant=tenant, user=user, presentation=row)
+    return row
