@@ -6,6 +6,7 @@ from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db.models import Count
 from django.http import Http404, JsonResponse
+from django.middleware.csrf import get_token
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
@@ -40,15 +41,20 @@ def _stats(live):
 
 
 def _pin_attempt_allowed(request):
-    """Limite por IP de origem observado; cache compartilhado é gate futuro."""
-    key = "join_attempts:" + hashlib.sha256(request.META.get("REMOTE_ADDR", "unknown").encode()).hexdigest()
-    if cache.add(key, 1, 60):
-        return True
-    try:
-        return cache.incr(key) <= 8
-    except ValueError:
-        cache.set(key, 1, 60)
-        return True
+    """Limites por navegador e peer; nenhum header de proxy é aceito como IP."""
+    get_token(request)
+    browser = request.META.get("CSRF_COOKIE", "unknown")
+    peer = request.META.get("REMOTE_ADDR", "unknown")
+    for label, value, limit in (("browser", browser, 8), ("peer", peer, 240)):
+        key = "join_attempts:" + label + ":" + hashlib.sha256(str(value).encode()).hexdigest()
+        if cache.add(key, 1, 60):
+            continue
+        try:
+            if cache.incr(key) > limit:
+                return False
+        except ValueError:
+            cache.set(key, 1, 60)
+    return True
 
 
 @login_required
@@ -87,7 +93,7 @@ def control(request, session_id):
     link, qr, share_error = _share(live) if share_active else ("", "", None)
     return render(request, "live_sessions/control.html", {
         "tenant": live.tenant, "live": live, "participants": count, "answered": answered,
-        "participation_percent": round(answered / count * 100) if count else 0,
+        "participation_percent": round(answered / eligible * 100) if eligible else 0,
         "cumulative_responses": cumulative_responses, "share_active": share_active,
         "connected": connected, "eligible": eligible,
         "results": rows, "total_questions": live.questions.count(), "link": link, "qr": qr,
@@ -142,7 +148,19 @@ def stage(request, session_id):
 @require_GET
 def presenter_status(request, session_id):
     live = presenter_session(request, session_id)
-    return JsonResponse({"revision": live.revision, "state": live.state})
+    participants = Participant.objects.filter(session=live).count()
+    answered = Response.objects.filter(session=live, question=live.current_question).count() if live.current_question_id else 0
+    eligible = live.eligibilities.filter(question=live.current_question).count() if live.current_question_id else 0
+    try:
+        connected = online_count(live.pk)
+    except PresenceUnavailable:
+        connected = None
+    return JsonResponse({
+        "revision": live.revision, "state": live.state,
+        "participants": participants, "connected": connected, "eligible": eligible,
+        "answered": answered, "participation_percent": round(answered / eligible * 100) if eligible else 0,
+        "response_total": Response.objects.filter(session=live).count(),
+    })
 
 
 @require_http_methods(["GET", "POST"])

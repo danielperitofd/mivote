@@ -1,12 +1,15 @@
 from uuid import uuid4
+import asyncio
+from unittest.mock import AsyncMock
 
 from channels.security.websocket import AllowedHostsOriginValidator
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
+from django.core.cache import cache
 from django.test import Client, SimpleTestCase, TestCase
 from django.urls import reverse
 
-from apps.live_sessions.consumers import authorize_scope
+from apps.live_sessions.consumers import LiveConsumer, authorize_scope
 from apps.live_sessions.events import group_name
 from apps.live_sessions.routing import websocket_urlpatterns
 from apps.live_sessions.services import create_session
@@ -15,6 +18,20 @@ from apps.tenants.models import Membership, Tenant
 
 
 class LiveWebSocketProtocolTests(SimpleTestCase):
+    def test_transient_event_has_no_structural_revision(self):
+        consumer = LiveConsumer()
+        consumer._authorized = AsyncMock(return_value=True)
+        consumer.send_json = AsyncMock()
+        asyncio.run(consumer.live_event({"event": "participant.presence_changed"}))
+        consumer.send_json.assert_awaited_once_with({"type": "participant.presence_changed"})
+
+    def test_authenticated_socket_limit_is_per_identity(self):
+        cache.clear()
+        for _ in range(30):
+            self.assertTrue(LiveConsumer._connection_allowed("ws_identity_attempts:participant:one", 30))
+        self.assertFalse(LiveConsumer._connection_allowed("ws_identity_attempts:participant:one", 30))
+        self.assertTrue(LiveConsumer._connection_allowed("ws_identity_attempts:participant:two", 30))
+
     def test_audiences_have_distinct_groups(self):
         live_id = uuid4()
         self.assertEqual(len({group_name(live_id, audience) for audience in ("presenter", "participant", "stage")}), 3)

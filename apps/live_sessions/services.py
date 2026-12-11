@@ -12,7 +12,7 @@ from django.utils import timezone
 from apps.presentations.models import Presentation
 
 from .models import EligibleParticipant, LiveSession, Participant, Response, SessionChoice, SessionQuestion
-from .events import publish_after_commit
+from .events import publish_after_commit, publish_transient_after_commit
 from .presence import PresenceUnavailable, participant_ids
 
 
@@ -25,11 +25,9 @@ def _notify(live, event):
     publish_after_commit(live.pk, live.revision, event)
 
 
-@transaction.atomic
 def presence_changed(session_id):
-    live = LiveSession.objects.select_for_update().get(pk=session_id)
-    _notify(live, "participant.presence_changed")
-    return live.revision
+    # Presença é efêmera. Nunca grava no PostgreSQL nem força reload do cliente.
+    publish_transient_after_commit(session_id, "participant.presence_changed")
 
 
 def _open_question(live, question, now):
@@ -189,7 +187,7 @@ def join_session(session_id, nickname=""):
     participant = Participant.objects.create(
         session=live, nickname=nickname.strip(), identity_hash=hashlib.sha256(token.encode()).hexdigest(),
     )
-    _notify(live, "participant.joined")
+    publish_transient_after_commit(live.pk, "participant.joined")
     return participant, token
 
 
@@ -216,7 +214,10 @@ def record_response(session_id, participant_id, choice_id):
         answered = Response.objects.filter(session=live, question=live.current_question).count()
         if eligible_count and answered >= eligible_count:
             event = _complete_question(live, timezone.now())
-    _notify(live, event)
+    if event == "response.count_changed":
+        publish_transient_after_commit(live.pk, event, audiences=("presenter", "stage"))
+    else:
+        _notify(live, event)
     return response
 
 

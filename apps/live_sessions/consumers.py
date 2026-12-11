@@ -51,14 +51,12 @@ class LiveConsumer(AsyncJsonWebsocketConsumer):
         live = LiveSession.objects.get(pk=self.session_id)
         return {"type": "snapshot", "revision": live.revision, "state": live.state}
 
-    @database_sync_to_async
-    def _presence_changed(self):
-        presence_changed(self.session_id)
-
     async def connect(self):
-        ip = self.scope.get("client", ("unknown", 0))[0]
-        limit_key = "ws_live_attempts:" + hashlib.sha256(str(ip).encode()).hexdigest()
-        allowed = await sync_to_async(self._connection_allowed, thread_sensitive=False)(limit_key)
+        # O peer ASGI é o proxy em muitas instalações. Um limite amplo por peer
+        # protege o handshake; o limite usual é por identidade já autorizada.
+        peer = self.scope.get("client", ("unknown", 0))[0]
+        peer_key = "ws_peer_attempts:" + hashlib.sha256(str(peer).encode()).hexdigest()
+        allowed = await sync_to_async(self._connection_allowed, thread_sensitive=False)(peer_key, 600)
         if not allowed:
             await self.close(code=4429)
             return
@@ -71,23 +69,28 @@ class LiveConsumer(AsyncJsonWebsocketConsumer):
         if not await self._authorized():
             await self.close(code=4403)
             return
+        identity = self.participant.pk if self.audience == "participant" else self.scope["user"].pk
+        identity_key = f"ws_identity_attempts:{self.audience}:{identity}"
+        if not await sync_to_async(self._connection_allowed, thread_sensitive=False)(identity_key, 30):
+            await self.close(code=4429)
+            return
         self.group = group_name(self.session_id, self.audience)
         await self.channel_layer.group_add(self.group, self.channel_name)
         await self.accept()
         if self.audience == "participant":
             try:
                 await sync_to_async(touch, thread_sensitive=False)(self.session_id, self.participant.pk, self.channel_name)
-                await self._presence_changed()
+                await sync_to_async(presence_changed, thread_sensitive=False)(self.session_id)
             except PresenceUnavailable:
                 await self.send_json({"type": "presence.unavailable"})
         await self.send_json(await self._state())
 
     @staticmethod
-    def _connection_allowed(key):
+    def _connection_allowed(key, limit):
         if cache.add(key, 1, 60):
             return True
         try:
-            return cache.incr(key) <= 30
+            return cache.incr(key) <= limit
         except ValueError:
             cache.set(key, 1, 60)
             return True
@@ -116,7 +119,10 @@ class LiveConsumer(AsyncJsonWebsocketConsumer):
         if not await self._authorized():
             await self.close(code=4403)
             return
-        await self.send_json({"type": event["event"], "revision": event["revision"]})
+        message = {"type": event["event"]}
+        if "revision" in event:
+            message["revision"] = event["revision"]
+        await self.send_json(message)
 
     async def disconnect(self, code):
         if hasattr(self, "group"):
@@ -124,6 +130,6 @@ class LiveConsumer(AsyncJsonWebsocketConsumer):
         if getattr(self, "audience", None) == "participant" and hasattr(self, "participant"):
             try:
                 await sync_to_async(remove, thread_sensitive=False)(self.session_id, self.participant.pk, self.channel_name)
-                await self._presence_changed()
+                await sync_to_async(presence_changed, thread_sensitive=False)(self.session_id)
             except (PresenceUnavailable, LiveSession.DoesNotExist):
                 pass

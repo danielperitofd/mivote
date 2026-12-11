@@ -7,7 +7,7 @@ from django.test import Client, TestCase
 from django.urls import reverse
 
 from apps.live_sessions.models import LiveSession, Participant, Response
-from apps.live_sessions.services import configure_session, create_session, record_response, transition
+from apps.live_sessions.services import configure_session, create_session, presence_changed, record_response, transition
 from apps.live_sessions.presence import online_count, participant_ids, remove
 from apps.presentations.models import Choice, Presentation, Question
 from apps.tenants.models import Membership, Tenant
@@ -287,6 +287,75 @@ class LiveSessionTests(TestCase):
         live.refresh_from_db()
         self.assertEqual(live.current_question.order, 1)
         self.assertEqual(Response.objects.filter(session=live).count(), 3)
+
+    def test_presence_and_join_do_not_change_structural_revision(self):
+        live = self.make_live()
+        initial = live.revision
+        browser, participant = self.join(live)
+        presence_changed(live.pk)
+        live.refresh_from_db()
+        self.assertEqual(live.revision, initial)
+        self.assertEqual(browser.get(reverse("live_participant_status", args=[live.pin])).json()["revision"], initial)
+        self.assertIn(participant.pk, participant_ids(live.pk))
+        transition(live.pk, "start")
+        live.refresh_from_db()
+        self.assertEqual(live.revision, initial + 1)
+        choice = live.current_question.choices.first()
+        browser.post(reverse("live_vote", args=[live.pin]), {"choice": str(choice.pk)})
+        live.refresh_from_db()
+        self.assertEqual(live.revision, initial + 1)  # modo manual: só a contagem mudou
+
+    def test_three_participants_complete_three_questions_without_presence_reload(self):
+        self.assertEqual(self.client.post(reverse("presentation_create"), {
+            "title": "Ciclo completo", "description": "Três perguntas",
+        }).status_code, 302)
+        presentation = Presentation.objects.get(title="Ciclo completo")
+        for order in range(3):
+            self.assertEqual(self.client.post(reverse("question_create", args=[presentation.pk])).status_code, 302)
+            question = presentation.questions.get(order=order)
+            payload = {"text": f"Pergunta {order}"}
+            payload.update({f"choice_{choice.pk}": f"Alternativa {order}-{index}"
+                            for index, choice in enumerate(question.choices.order_by("order"))})
+            self.assertEqual(self.client.post(reverse("question_save_content", args=[presentation.pk, question.pk]), payload).status_code, 302)
+        self.assertEqual(self.client.post(reverse("presentation_ready", args=[presentation.pk])).status_code, 302)
+        self.assertEqual(self.client.post(reverse("live_create", args=[presentation.pk])).status_code, 302)
+        live = LiveSession.objects.get(presentation=presentation)
+        self.assertEqual(self.client.post(reverse("live_configure", args=[live.pk]), {
+            "advance_mode": "all_answered", "publish_results": "manual", "finish_after_last": "automatic",
+        }).status_code, 302)
+        browsers = [self.join(live, f"Pessoa independente {index}")[0] for index in range(3)]
+        live.refresh_from_db()
+        self.assertEqual(live.revision, 1)  # somente configuração estrutural
+        self.assertEqual(online_count(live.pk), 3)
+        transition(live.pk, "start")
+        for order in range(3):
+            live.refresh_from_db()
+            self.assertEqual(live.state, LiveSession.State.OPEN)
+            self.assertEqual(live.current_question.order, order)
+            self.assertEqual(live.eligibilities.filter(question=live.current_question).count(), 3)
+            status = self.client.get(reverse("live_presenter_status", args=[live.pk])).json()
+            self.assertEqual((status["participants"], status["connected"], status["eligible"]), (3, 3, 3))
+            choice = live.current_question.choices.first()
+            before = live.revision
+            for index, browser in enumerate(browsers):
+                room = browser.get(reverse("live_room", args=[live.pin]))
+                self.assertContains(room, f"Pergunta {order}")
+                self.assertEqual(browser.post(reverse("live_vote", args=[live.pin]), {"choice": str(choice.pk)}).status_code, 302)
+                live.refresh_from_db()
+                if index < 2:
+                    self.assertEqual(live.revision, before)
+        live.refresh_from_db()
+        self.assertEqual(live.state, LiveSession.State.FINISHED)
+        self.assertEqual(Response.objects.filter(session=live).count(), 9)
+
+    def test_pin_limit_is_per_browser_behind_shared_proxy(self):
+        live = self.make_live()
+        first = Client(REMOTE_ADDR="127.0.0.1")
+        second = Client(REMOTE_ADDR="127.0.0.1")
+        for _ in range(9):
+            status = first.get(reverse("live_join", args=[live.pin])).status_code
+        self.assertEqual(status, 429)
+        self.assertEqual(second.get(reverse("live_join", args=[live.pin])).status_code, 200)
 
     def test_empty_question_can_include_present_participants_once(self):
         live = self.make_live()

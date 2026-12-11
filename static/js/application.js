@@ -88,6 +88,7 @@
     let lastSync = 0;
     let stopped = false;
     let pollInFlight = false;
+    let pendingPoll = false;
     let connectTimeout = null;
     const participantView = !livePoll.dataset.loginUrl;
     const renderedRevision = Number(livePoll.dataset.revision);
@@ -111,7 +112,8 @@
       }
     };
     const poll = async () => {
-      if ((document.hidden && !participantView) || stopped || pollInFlight) return;
+      if ((document.hidden && !participantView) || stopped) return;
+      if (pollInFlight) { pendingPoll = true; return; }
       pollInFlight = true;
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 8000);
@@ -139,12 +141,17 @@
         lastSync = Date.now();
         if (!healthy) setStatus('Conectado via HTTP · participação disponível');
         if (Number(state.revision) > renderedRevision) location.reload();
+        document.querySelectorAll('[data-live-stat]').forEach(element => {
+          const value = state[element.dataset.liveStat];
+          if (value !== undefined) element.textContent = value === null ? 'indisponível' : String(value);
+        });
       } catch {
         failures += 1;
         if (failures > 1) setStatus('Sem conexão com o servidor. Verifique a rede e tente recarregar.');
       } finally {
         clearTimeout(timeout);
         pollInFlight = false;
+        if (pendingPoll && !stopped) { pendingPoll = false; poll(); }
       }
     };
     const connect = () => {
@@ -170,8 +177,11 @@
       socket.onmessage = event => {
         try {
           const message = JSON.parse(event.data);
-          if (Number(message.revision) > renderedRevision) location.reload();
-          if (message.type === 'presence.unavailable') setStatus('Presença temporariamente indisponível');
+          if (message.type === 'snapshot' || (typeof message.revision === 'number' && message.type !== 'participant.presence_changed')) {
+            if (message.revision > renderedRevision) { location.reload(); return; }
+          }
+          if (['participant.presence_changed', 'participant.joined', 'response.count_changed'].includes(message.type)) poll();
+          if (message.type === 'presence.unavailable') { setStatus('Presença temporariamente indisponível'); poll(); }
         } catch { setStatus('Evento inválido. Sincronizando por HTTP.'); poll(); }
       };
       socket.onclose = event => {

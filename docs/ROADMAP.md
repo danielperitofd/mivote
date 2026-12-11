@@ -94,3 +94,7 @@ O pacote `config.settings.demo`, o comando `create_demo_presenter`, modelos em `
 ## Missão 08 — acesso de participantes preparado
 
 O fluxo anônimo por PIN/QR permanece no backend; sala, status, voto e WebSocket exigem identidade vinculada à sessão Django. O WebSocket do participante ganhou caminho próprio `/ws/participant/<uuid>/`, separado dos caminhos privados do apresentador e telão. `PARTICIPANT_ACCESS.md` inventaria rotas, arquivos estáticos, política Access futura e gates de rate limiting, WSS e infraestrutura. Nenhuma proteção Cloudflare ativa foi alterada; a liberação externa continua bloqueada.
+
+## Missão 08.17 — núcleo funcional estabilizado no checkout
+
+Presença, ingresso e respostas sem transição de pergunta deixaram de incrementar a revisão estrutural; o cliente atualiza indicadores por status HTTP sem fechar o WebSocket. Limites de handshake por identidade complementam o limite amplo por peer, sem confiar em cabeçalhos de proxy. Testes locais cobrem criação e configuração pelo Django, três participantes independentes, três perguntas, nove votos e finalização SmartFlow. Simulador do JavaScript verificou 61 segundos sem reload e reconexão; navegador real, WSS via Cloudflare e iPhone permanecem gates de homologação. Consulte `MISSION_08_17.md`.
