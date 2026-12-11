@@ -3,9 +3,8 @@ Description=Process MiVote Demo deadlines
 
 [Timer]
 OnBootSec=30s
-OnUnitActiveSec=5s
-AccuracySec=1s
-Persistent=true
+OnUnitInactiveSec=1s
+AccuracySec=100ms
 Unit=mivote-demo-deadlines.service
 
 [Install]

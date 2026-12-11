@@ -13,6 +13,7 @@ class Presentation(models.Model):
 
     class Kind(models.TextChoices):
         OPINION = "opinion", "Enquete de opinião"
+        QUIZ = "quiz", "Quiz competitivo"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     tenant = models.ForeignKey("tenants.Tenant", on_delete=models.PROTECT, related_name="presentations")
@@ -65,12 +66,16 @@ class Choice(models.Model):
     question = models.ForeignKey(Question, on_delete=models.CASCADE, related_name="choices")
     text = models.CharField(max_length=120)
     order = models.PositiveIntegerField()
+    is_correct = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["order", "created_at"]
-        constraints = [models.UniqueConstraint(fields=["question", "order"], name="unique_choice_order")]
+        constraints = [
+            models.UniqueConstraint(fields=["question", "order"], name="unique_choice_order"),
+            models.UniqueConstraint(fields=["question"], condition=Q(is_correct=True), name="one_correct_choice_per_question"),
+        ]
 
     def clean(self):
         if not self.text or not self.text.strip():

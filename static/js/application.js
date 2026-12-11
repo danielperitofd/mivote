@@ -19,27 +19,31 @@
     document.querySelector('[data-sidebar-backdrop]').hidden = true;
     sidebar?.setAttribute('aria-expanded', 'false');
   });
+  const editorTabs = document.querySelector('.editor-mobile-tabs');
+  const editorIsTabbed = () => editorTabs && getComputedStyle(editorTabs).display !== 'none';
+  const syncEditorPanels = () => {
+    const active = document.querySelector('[data-editor-tab].active')?.dataset.editorTab || 'questions';
+    document.querySelectorAll('[data-editor-panel]').forEach(panel => {
+      panel.hidden = Boolean(editorIsTabbed()) && panel.dataset.editorPanel !== active;
+    });
+  };
   document.querySelectorAll('[data-editor-tab]').forEach(button => button.addEventListener('click', () => {
     document.querySelectorAll('[data-editor-tab]').forEach(tab => {
       const active = tab === button;
       tab.classList.toggle('active', active);
       tab.setAttribute('aria-selected', String(active));
     });
-    document.querySelectorAll('[data-editor-panel]').forEach(panel => {
-      panel.hidden = matchMedia('(max-width:760px)').matches && panel.dataset.editorPanel !== button.dataset.editorTab;
-    });
+    syncEditorPanels();
   }));
-  if (document.querySelector('[data-editor-tab]') && matchMedia('(max-width:760px)').matches) {
-    document.querySelectorAll('[data-editor-panel]').forEach(panel => { panel.hidden = panel.dataset.editorPanel !== 'questions'; });
+  if (editorIsTabbed()) {
     if (location.search.includes('question=')) document.querySelector('[data-editor-tab="edit"]')?.click();
   }
-  window.addEventListener('resize', () => {
-    if (!matchMedia('(max-width:760px)').matches) document.querySelectorAll('[data-editor-panel]').forEach(panel => { panel.hidden = false; });
-    else {
-      const active = document.querySelector('[data-editor-tab].active')?.dataset.editorTab || 'questions';
-      document.querySelectorAll('[data-editor-panel]').forEach(panel => { panel.hidden = panel.dataset.editorPanel !== active; });
-    }
-  });
+  syncEditorPanels();
+  if (editorTabs) {
+    const editorMain = document.querySelector('.editor-main');
+    if (editorMain && 'ResizeObserver' in window) new ResizeObserver(syncEditorPanels).observe(editorMain);
+    window.addEventListener('resize', syncEditorPanels);
+  }
   document.querySelectorAll('form[data-single-submit]').forEach(form => form.addEventListener('submit', () => {
     const button = form.querySelector('[type=submit]');
     if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); }
@@ -77,6 +81,8 @@
       button.textContent = 'Cópia indisponível';
     }
   }));
+  const deadline = document.querySelector('[data-live-deadline]');
+  let serverOffsetMs = 0;
   const livePoll = document.querySelector('[data-live-poll]');
   if (livePoll) {
     let failures = 0;
@@ -140,7 +146,13 @@
         failures = 0;
         lastSync = Date.now();
         if (!healthy) setStatus('Conectado via HTTP · participação disponível');
-        if (Number(state.revision) > renderedRevision) location.reload();
+        if (deadline && state.server_now) {
+          const serverNow = Date.parse(state.server_now);
+          if (Number.isFinite(serverNow)) serverOffsetMs = serverNow - Date.now();
+          if (state.deadline) deadline.dataset.liveDeadline = state.deadline;
+          deadline.toggleAttribute('data-live-paused', Boolean(state.paused));
+        }
+        if (Number(state.revision) > renderedRevision) { location.reload(); return; }
         document.querySelectorAll('[data-live-stat]').forEach(element => {
           const value = state[element.dataset.liveStat];
           if (value !== undefined) element.textContent = value === null ? 'indisponível' : String(value);
@@ -216,9 +228,16 @@
     });
     window.addEventListener('beforeunload', () => { clearTimeout(reconnectTimer); socket?.close(); });
   }
-  const deadline = document.querySelector('[data-live-deadline]');
   if (deadline) setInterval(() => {
-    const remaining = Math.max(0, Math.ceil((Date.parse(deadline.dataset.liveDeadline) - Date.now()) / 1000));
+    if (deadline.hasAttribute('data-live-paused')) { deadline.textContent = 'Cronômetro pausado'; return; }
+    const remaining = Math.max(0, Math.ceil((Date.parse(deadline.dataset.liveDeadline) - (Date.now() + serverOffsetMs)) / 1000));
     deadline.textContent = remaining ? `${remaining}s restantes` : 'Prazo atingido · aguardando processamento no servidor';
+    document.querySelectorAll('[data-deadline-vote-form] input, [data-deadline-vote-form] button').forEach(control => {
+      if (!remaining && !control.disabled) { control.disabled = true; control.dataset.deadlineDisabled = 'true'; }
+      else if (remaining && control.dataset.deadlineDisabled && control.getAttribute('aria-busy') !== 'true') {
+        control.disabled = false;
+        delete control.dataset.deadlineDisabled;
+      }
+    });
   }, 1000);
 })();

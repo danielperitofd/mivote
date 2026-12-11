@@ -4,9 +4,10 @@ from .models import Choice, Presentation, Question
 
 
 class PresentationForm(forms.ModelForm):
+    kind = forms.ChoiceField(choices=Presentation.Kind.choices, required=False)
     class Meta:
         model = Presentation
-        fields = ["title", "description"]
+        fields = ["title", "description", "kind"]
         widgets = {"title": forms.TextInput(attrs={"maxlength": 120}), "description": forms.Textarea(attrs={"rows": 3})}
 
     def clean_title(self):
@@ -14,6 +15,9 @@ class PresentationForm(forms.ModelForm):
         if not value:
             raise forms.ValidationError("Informe um título.")
         return value
+
+    def clean_kind(self):
+        return self.cleaned_data.get("kind") or (self.instance.kind if self.instance.pk else Presentation.Kind.OPINION)
 
 
 class QuestionForm(forms.ModelForm):

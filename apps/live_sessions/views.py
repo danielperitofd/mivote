@@ -4,11 +4,12 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured, ValidationError
-from django.db.models import Count
+from django.db.models import Count, Sum
 from django.http import Http404, JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
+from django.utils import timezone
 
 from apps.presentations.access import active_tenant, presentation_for_request
 
@@ -17,6 +18,8 @@ from .links import participation_link, qr_svg_data_uri
 from .models import LiveSession, Participant, Response, SessionChoice
 from .services import ACTIVE_STATES, create_session, join_session, record_response, result_rows, transition
 from .services import configure_session, presence_changed
+from .services import ranking, podium
+from apps.presentations.models import Presentation
 from .presence import HTTP_TTL, PresenceUnavailable, online_count, touch
 
 
@@ -38,6 +41,15 @@ def _stats(live):
     answered = Response.objects.filter(session=live, question=current).count() if current else 0
     rows = result_rows(current) if current else []
     return count, answered, rows
+
+
+def _clock_status(live):
+    deadline = live.lobby_deadline if live.state == LiveSession.State.LOBBY else live.question_deadline
+    return {
+        "server_now": timezone.now().isoformat(),
+        "deadline": deadline.isoformat() if deadline else None,
+        "paused": live.paused_at is not None,
+    }
 
 
 def _pin_attempt_allowed(request):
@@ -84,6 +96,9 @@ def control(request, session_id):
     live = presenter_session(request, session_id)
     count, answered, rows = _stats(live)
     cumulative_responses = Response.objects.filter(session=live).count()
+    previous = live.questions.filter(order__lt=live.current_question.order).order_by("-order").first() if live.current_question_id else None
+    previous_answered = Response.objects.filter(session=live, question=previous).count() if previous else 0
+    has_next = live.questions.filter(order__gt=live.current_question.order).exists() if live.current_question_id else False
     eligible = live.eligibilities.filter(question=live.current_question).count() if live.current_question_id else 0
     try:
         connected = online_count(live.pk)
@@ -95,6 +110,10 @@ def control(request, session_id):
         "tenant": live.tenant, "live": live, "participants": count, "answered": answered,
         "participation_percent": round(answered / eligible * 100) if eligible else 0,
         "cumulative_responses": cumulative_responses, "share_active": share_active,
+        "previous_answered": previous_answered, "quiz": live.kind == Presentation.Kind.QUIZ,
+        "has_next": has_next,
+        "ranking": ranking(live) if live.kind == Presentation.Kind.QUIZ and live.state == LiveSession.State.FINISHED else [],
+        "podium": podium(live) if live.state == LiveSession.State.PODIUM else [],
         "connected": connected, "eligible": eligible,
         "results": rows, "total_questions": live.questions.count(), "link": link, "qr": qr,
         "share_error": share_error, "nav_active": "sessions", "breadcrumb_section": "Sessões ao vivo",
@@ -125,6 +144,7 @@ def control_configure(request, session_id):
             live.pk, mode=request.POST.get("advance_mode", ""), timeout_seconds=timeout,
             publish_results=request.POST.get("publish_results") == "automatic",
             finish_after_last=request.POST.get("finish_after_last") == "automatic",
+            lobby_seconds=int(request.POST.get("lobby_seconds", 60)), podium_seconds=int(request.POST.get("podium_seconds", 5)),
         )
         messages.success(request, "Configuração da sessão salva.")
     except (ValidationError, ValueError) as exc:
@@ -138,8 +158,15 @@ def stage(request, session_id):
     live = presenter_session(request, session_id)
     _, answered, rows = _stats(live)
     link, qr, share_error = _share(live) if live.state in ACTIVE_STATES else ("", "", None)
+    try:
+        connected = online_count(live.pk)
+    except PresenceUnavailable:
+        connected = None
     return render(request, "live_sessions/stage.html", {
-        "live": live, "answered": answered, "results": rows,
+        "live": live, "answered": answered, "results": rows, "connected": connected,
+        "quiz": live.kind == Presentation.Kind.QUIZ,
+        "ranking": ranking(live) if live.kind == Presentation.Kind.QUIZ and live.state == LiveSession.State.FINISHED else [],
+        "podium": podium(live) if live.state == LiveSession.State.PODIUM else [],
         "total_questions": live.questions.count(), "link": link, "qr": qr, "share_error": share_error,
     })
 
@@ -157,9 +184,50 @@ def presenter_status(request, session_id):
         connected = None
     return JsonResponse({
         "revision": live.revision, "state": live.state,
+        **_clock_status(live),
         "participants": participants, "connected": connected, "eligible": eligible,
         "answered": answered, "participation_percent": round(answered / eligible * 100) if eligible else 0,
         "response_total": Response.objects.filter(session=live).count(),
+        "previous_answered": Response.objects.filter(session=live, question__order=live.current_question.order - 1).count() if live.current_question_id else 0,
+    })
+
+
+@login_required
+@require_GET
+def quiz_report(request, session_id):
+    live = presenter_session(request, session_id)
+    if live.kind != Presentation.Kind.QUIZ or live.state != LiveSession.State.FINISHED:
+        raise Http404
+    questions = list(live.questions.prefetch_related("choices").order_by("order"))
+    question_rows = []
+    for question in questions:
+        votes = Response.objects.filter(session=live, question=question).count()
+        correct = Response.objects.filter(session=live, question=question, points=1000).count()
+        question_rows.append({
+            "question": question,
+            "votes": votes, "correct": correct, "accuracy": round(correct / votes * 100) if votes else 0,
+        })
+    return render(request, "live_sessions/quiz_report.html", {
+        "live": live, "tenant": live.tenant, "question_rows": question_rows,
+        "ranking": ranking(live, limit=None), "nav_active": "sessions",
+        "breadcrumb_section": "Sessões ao vivo", "breadcrumb_section_url": "live_list", "breadcrumb": "Relatório do Quiz",
+    })
+
+
+@login_required
+@require_GET
+def presentation_quiz_report(request, presentation_id):
+    presentation = presentation_for_request(request, presentation_id)
+    if presentation.kind != Presentation.Kind.QUIZ and not LiveSession.objects.filter(tenant=presentation.tenant, presentation=presentation, kind=Presentation.Kind.QUIZ).exists():
+        raise Http404
+    sessions = list(LiveSession.objects.filter(
+        tenant=presentation.tenant, presentation=presentation, kind=Presentation.Kind.QUIZ,
+    ).annotate(participant_count=Count("participants", distinct=True), vote_count=Count("responses", distinct=True)).order_by("-created_at"))
+    return render(request, "live_sessions/presentation_quiz_report.html", {
+        "presentation": presentation, "tenant": presentation.tenant, "sessions": sessions,
+        "session_count": len(sessions), "participant_total": sum(row.participant_count for row in sessions),
+        "vote_total": sum(row.vote_count for row in sessions), "nav_active": "sessions",
+        "breadcrumb_section": "Apresentações", "breadcrumb_section_url": "presentation_list", "breadcrumb": "Relatório do Quiz",
     })
 
 
@@ -217,11 +285,18 @@ def room(request, pin):
     current = live.current_question
     own_response = Response.objects.filter(participant=participant, question=current).first() if current else None
     eligible = live.eligibilities.filter(question=current, participant=participant).exists() if current else False
-    rows = result_rows(current) if current and live.state == LiveSession.State.RESULTS and live.show_results else []
+    rows = result_rows(current) if current and live.state in (LiveSession.State.RESULTS, LiveSession.State.CORRECTION, LiveSession.State.PODIUM) and live.show_results else []
+    own_score = Response.objects.filter(session=live, participant=participant).aggregate(total=Sum("points"))["total"] or 0
+    standings = ranking(live, limit=None) if live.kind == Presentation.Kind.QUIZ and live.state == LiveSession.State.FINISHED else []
+    own_ranking = next((item for item in standings if item.pk == participant.pk), None)
     return render(request, "live_sessions/room.html", {
         "live": live, "participant": participant, "own_response": own_response, "results": rows,
         "choices": list(current.choices.all()) if current else [],
         "eligible": eligible,
+        "quiz": live.kind == Presentation.Kind.QUIZ,
+        "own_score": own_score,
+        "own_ranking": own_ranking,
+        "ranking": standings[:5],
     })
 
 
@@ -249,4 +324,4 @@ def participant_status(request, pin):
         touch(live.pk, participant.pk, "http", ttl=HTTP_TTL)
     except PresenceUnavailable:
         pass
-    return JsonResponse({"revision": live.revision, "state": live.state})
+    return JsonResponse({"revision": live.revision, "state": live.state, **_clock_status(live)})

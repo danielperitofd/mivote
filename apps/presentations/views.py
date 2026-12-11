@@ -71,6 +71,7 @@ def presentation_editor(request, presentation_id):
         "can_edit": _can_write(request, row.tenant), "presentation_form": PresentationForm(instance=row),
         "question_form": QuestionForm(instance=selected) if selected else None,
         "selected_progress": round((selected.order + 1) / len(questions) * 100) if selected else 0,
+        "quiz": row.kind == Presentation.Kind.QUIZ,
         "breadcrumb_section": "Apresentações", "breadcrumb_section_url": "presentation_list",
         "breadcrumb": row.title,
     })
@@ -80,9 +81,12 @@ def presentation_editor(request, presentation_id):
 @require_POST
 def presentation_update(request, presentation_id):
     row = presentation_for_request(request, presentation_id, write=True)
+    original_kind = row.kind
     form = PresentationForm(request.POST, instance=row)
     if form.is_valid():
         form.save()
+        if row.kind != original_kind:
+            mark_draft(row.pk)
         messages.success(request, "Apresentação salva.")
     else:
         messages.error(request, "Revise o título e a descrição da apresentação.")
@@ -117,9 +121,10 @@ def presentation_ready(request, presentation_id):
     if not questions or any(
         not q.text.strip() or not 2 <= q.choices.count() <= 6
         or any(not choice.text.strip() for choice in q.choices.all())
+        or (row.kind == Presentation.Kind.QUIZ and sum(choice.is_correct for choice in q.choices.all()) != 1)
         for q in questions
     ):
-        messages.error(request, "Inclua ao menos uma pergunta válida com duas alternativas.")
+        messages.error(request, "Inclua perguntas válidas; no Quiz, marque exatamente uma resposta correta por pergunta.")
     else:
         row.status = Presentation.Status.READY
         row.save(update_fields=["status", "updated_at"])
@@ -168,9 +173,18 @@ def question_save_content(request, presentation_id, question_id):
         messages.error(request, "Revise o enunciado e todas as alternativas antes de salvar.")
         return redirect(_editor_url(presentation_id, question.pk))
     with transaction.atomic():
+        correct_id = request.POST.get("correct_choice", "")
+        if question.presentation.kind == Presentation.Kind.QUIZ and correct_id not in {str(choice.pk) for choice in choices}:
+            messages.error(request, "Selecione a alternativa correta do Quiz.")
+            return redirect(_editor_url(presentation_id, question.pk))
         question_form.save()
         for form in choice_forms:
             form.save()
+        if question.presentation.kind == Presentation.Kind.QUIZ:
+            Choice.objects.filter(question=question, is_correct=True).update(is_correct=False)
+            Choice.objects.filter(question=question, pk=correct_id).update(is_correct=True)
+        else:
+            Choice.objects.filter(question=question, is_correct=True).update(is_correct=False)
         mark_draft(question.presentation_id)
     messages.success(request, "Pergunta e alternativas salvas.")
     return redirect(_editor_url(presentation_id, question.pk))

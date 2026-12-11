@@ -11,6 +11,8 @@ class LiveSession(models.Model):
         OPEN = "open", "Pergunta aberta"
         CLOSED = "closed", "Respostas encerradas"
         RESULTS = "results", "Resultados"
+        CORRECTION = "correction", "Correção"
+        PODIUM = "podium", "Pódio"
         FINISHED = "finished", "Finalizada"
         CANCELLED = "cancelled", "Cancelada"
 
@@ -22,6 +24,7 @@ class LiveSession(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     tenant = models.ForeignKey("tenants.Tenant", on_delete=models.PROTECT, related_name="live_sessions")
     presentation = models.ForeignKey("presentations.Presentation", on_delete=models.PROTECT, related_name="live_sessions")
+    kind = models.CharField(max_length=12, choices=[("opinion", "Enquete de opinião"), ("quiz", "Quiz competitivo")], default="opinion")
     presenter = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="live_sessions")
     pin = models.CharField(max_length=6)
     state = models.CharField(max_length=12, choices=State.choices, default=State.LOBBY)
@@ -32,6 +35,11 @@ class LiveSession(models.Model):
     finish_after_last = models.BooleanField(default=True)
     timeout_seconds = models.PositiveSmallIntegerField(null=True, blank=True)
     question_deadline = models.DateTimeField(null=True, blank=True)
+    lobby_deadline = models.DateTimeField(null=True, blank=True)
+    lobby_waiting_for_participants = models.BooleanField(default=False)
+    lobby_seconds = models.PositiveSmallIntegerField(default=60)
+    podium_seconds = models.PositiveSmallIntegerField(default=5)
+    paused_at = models.DateTimeField(null=True, blank=True)
     revision = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     started_at = models.DateTimeField(null=True, blank=True)
@@ -40,9 +48,11 @@ class LiveSession(models.Model):
     class Meta:
         indexes = [models.Index(fields=["tenant", "created_at"], name="live_tenant_created")]
         constraints = [
-            models.UniqueConstraint(fields=["pin"], condition=Q(state__in=["lobby", "open", "closed", "results"]), name="unique_active_live_pin"),
+            models.UniqueConstraint(fields=["pin"], condition=Q(state__in=["lobby", "open", "closed", "results", "correction", "podium"]), name="unique_active_live_pin"),
             models.CheckConstraint(condition=Q(advance_mode__in=["manual", "all_answered", "timer"]), name="valid_live_advance_mode"),
             models.CheckConstraint(condition=Q(timeout_seconds__isnull=True) | Q(timeout_seconds__gte=5, timeout_seconds__lte=3600), name="valid_live_timeout"),
+            models.CheckConstraint(condition=Q(lobby_seconds__gte=5, lobby_seconds__lte=3600), name="valid_quiz_lobby_seconds"),
+            models.CheckConstraint(condition=Q(podium_seconds__gte=1, podium_seconds__lte=120), name="valid_quiz_podium_seconds"),
         ]
 
 
@@ -52,6 +62,7 @@ class SessionQuestion(models.Model):
     source_question = models.ForeignKey("presentations.Question", on_delete=models.SET_NULL, null=True, blank=True)
     text = models.CharField(max_length=240)
     order = models.PositiveIntegerField()
+    opened_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["order"]
@@ -64,10 +75,11 @@ class SessionChoice(models.Model):
     source_choice = models.ForeignKey("presentations.Choice", on_delete=models.SET_NULL, null=True, blank=True)
     text = models.CharField(max_length=120)
     order = models.PositiveIntegerField()
+    is_correct = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["order"]
-        constraints = [models.UniqueConstraint(fields=["question", "order"], name="unique_session_choice_order")]
+        constraints = [models.UniqueConstraint(fields=["question", "order"], name="unique_session_choice_order"), models.UniqueConstraint(fields=["question"], condition=Q(is_correct=True), name="one_correct_session_choice")]
 
 
 class Participant(models.Model):
@@ -93,6 +105,8 @@ class Response(models.Model):
     question = models.ForeignKey(SessionQuestion, on_delete=models.PROTECT, related_name="responses")
     choice = models.ForeignKey(SessionChoice, on_delete=models.PROTECT, related_name="responses")
     created_at = models.DateTimeField(auto_now_add=True)
+    points = models.PositiveSmallIntegerField(default=0)
+    elapsed_ms = models.PositiveIntegerField(null=True, blank=True)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["participant", "question"], name="unique_participant_question_response")]

@@ -98,3 +98,9 @@ O fluxo anônimo por PIN/QR permanece no backend; sala, status, voto e WebSocket
 ## Missão 08.17 — núcleo funcional estabilizado no checkout
 
 Presença, ingresso e respostas sem transição de pergunta deixaram de incrementar a revisão estrutural; o cliente atualiza indicadores por status HTTP sem fechar o WebSocket. Limites de handshake por identidade complementam o limite amplo por peer, sem confiar em cabeçalhos de proxy. Testes locais cobrem criação e configuração pelo Django, três participantes independentes, três perguntas, nove votos e finalização SmartFlow. Simulador do JavaScript verificou 61 segundos sem reload e reconexão; navegador real, WSS via Cloudflare e iPhone permanecem gates de homologação. Consulte `MISSION_08_17.md`.
+
+## Missão 09 — Quiz e automação no checkout DEV
+
+O Quiz adiciona modalidade persistida, alternativa correta por pergunta, snapshot da modalidade e da correção, pontuação e tempo de resposta no servidor, ranking e pódio. O lobby, a pergunta, a correção e o pódio usam prazos persistidos e o executor idempotente existente; controles manuais e enquetes anteriores permanecem. A central distingue votos da pergunta atual, anterior e acumulados. Testes SQLite percorrem dez perguntas com três clientes HTTP, mas WSS, navegador mobile, Redis e PostgreSQL persistente/concorrente continuam gates de homologação. Consulte `QUIZ.md` para migrações, precisão operacional e atualização segura.
+
+**Ajuste de temporizadores da Missão 09:** o Quiz espera o prazo integral da pergunta mesmo após todos votarem; enquetes mantêm a regra anterior. O cronômetro usa deadline e horário do servidor nos status HTTP e indica processamento ao chegar a zero. O modelo de timer DEMO no repositório passa a iniciar uma execução após 1 s de inatividade, com precisão de agendamento de 100 ms; a latência real inclui inicialização e carga. Nenhum serviço ativo foi alterado.

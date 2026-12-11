@@ -54,7 +54,7 @@ def duplicate_presentation(source, author):
             presentation=clone, text=question.text, interaction_type=question.interaction_type, order=question.order,
         )
         Choice.objects.bulk_create([
-            Choice(question=copy, text=choice.text, order=choice.order) for choice in question.choices.all()
+            Choice(question=copy, text=choice.text, order=choice.order, is_correct=choice.is_correct) for choice in question.choices.all()
         ])
     return clone
 
@@ -68,7 +68,7 @@ def duplicate_question(question):
         presentation=presentation, text=f"{question.text} (cópia)"[:240],
         interaction_type=question.interaction_type, order=order,
     )
-    Choice.objects.bulk_create([Choice(question=copy, text=c.text, order=c.order) for c in question.choices.all()])
+    Choice.objects.bulk_create([Choice(question=copy, text=c.text, order=c.order, is_correct=c.is_correct) for c in question.choices.all()])
     mark_draft(presentation.pk)
     return copy
 
