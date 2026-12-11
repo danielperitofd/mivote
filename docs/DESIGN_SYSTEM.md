@@ -19,6 +19,10 @@
 
 Interface Premium Enterprise SaaS: estrutura previsível, densidade útil, baixo ruído, ações evidentes e leitura rápida. A hierarquia visual deve partir da tarefa, com modulação em cards apenas onde agrupar conteúdo ajuda. Nunca publicar marcas, métricas ou depoimentos sem evidência e autorização.
 
+### Variante visual do Quiz
+
+O Quiz usa uma camada visual contextual em `static/css/quiz.css`: shell administrativo claro, telão roxo profundo (`--quiz-night`, `--quiz-plum`) e destaque dourado (`--quiz-gold`) para cronômetro, pódio, campeão e pontuação. O editor compartilha estrutura e ações com a Enquete; a variante altera cards de perguntas, alternativa correta e prévia, sem alterar persistência ou permissões. Telão, participante, controle e relatórios seguem a mesma linguagem. Número, posição, texto e ícone acompanham as cores para que resultados não dependam apenas de cor. Estados de foco e movimento reduzido permanecem obrigatórios. A camada visual não determina prazos, respostas corretas ou transições; esses dados vêm exclusivamente do servidor.
+
 ## Tokens propostos
 
 Tokens devem ficar centralizados em CSS e versões dos mockups. Validar contraste antes de fixar valores.

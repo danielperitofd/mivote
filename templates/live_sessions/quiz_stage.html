@@ -1,1 +1,43 @@
-{% load static %}<header class="stage-screen-head"><img src="{% static 'brand/logo.webp' %}" alt="MiVote"><span class="pill">QUIZ · {% if live.paused_at %}Pausado{% else %}{{ live.get_state_display }}{% endif %}</span></header><section class="stage-screen-body quiz-stage"><div><div class="eyebrow">{{ live.presentation.title }}{% if live.current_question %} · {{ live.current_question.order|add:1 }} / {{ total_questions }}{% endif %}</div>{% if live.state == 'lobby' %}<h1>Entre no Quiz</h1><p>PIN {{ live.pin }} · <span data-live-stat="connected">{{ connected|default_if_none:"—" }}</span> conectados</p>{% if live.lobby_deadline %}<p {% if live.paused_at %}data-live-paused="true" {% endif %}data-live-deadline="{{ live.lobby_deadline|date:'c' }}">Início em breve</p>{% else %}{% if live.lobby_waiting_for_participants %}<p>Aguardando participantes presentes para iniciar.</p>{% else %}<p>Aguardando liberação do apresentador</p>{% endif %}{% endif %}{% elif live.state == 'finished' %}<h1>Ranking final</h1>{% for item in ranking %}<div class="live-result-line"><span>{{ item.rank }}º {{ item.nickname|default:'Participante' }}</span><strong>{{ item.points_total|default:0 }} pontos</strong></div>{% empty %}<p>Sem participantes classificados.</p>{% endfor %}{% elif live.state == 'cancelled' %}<h1>Sessão cancelada</h1>{% else %}<h1>{{ live.current_question.text }}</h1>{% if live.state == 'correction' or live.state == 'podium' %}{% for choice in results %}<div class="live-result-line"><span>{% if choice.is_correct %}✓ Correta · {% endif %}{{ choice.text }}</span><strong>{{ choice.response_count }}</strong></div>{% endfor %}{% if live.state == 'podium' %}<h2>Pódio dos acertos mais rápidos</h2><div class="quiz-podium">{% for vote in podium %}<p>{{ vote.rank }}º {{ vote.participant.nickname|default:'Participante' }} · {{ vote.elapsed_ms }} ms</p>{% empty %}<p>Sem acertos nesta pergunta.</p>{% endfor %}</div>{% endif %}{% else %}{% for choice in live.current_question.choices.all %}<div class="phone-option"><strong>{{ forloop.counter }}.</strong> {{ choice.text }}</div>{% endfor %}{% if live.question_deadline %}<p {% if live.paused_at %}data-live-paused="true" {% endif %}data-live-deadline="{{ live.question_deadline|date:'c' }}">Tempo restante</p>{% endif %}<p><span data-live-stat="answered">{{ answered }}</span> votos recebidos</p>{% endif %}{% endif %}</div></section><footer class="stage-screen-foot"><div>{% if live.state == "finished" or live.state == "cancelled" %}<span>SESSÃO ENCERRADA</span>{% else %}<span>PIN DE PARTICIPAÇÃO</span><strong>{{ live.pin }}</strong>{% endif %}</div>{% if live.state == 'lobby' and qr %}<img class="app-qr" src="{{ qr }}" alt="QR Code de participação">{% endif %}</footer><div data-live-poll="{% url 'live_presenter_status' live.pk %}" data-login-url="{% url 'account_login' %}" data-live-ws="/ws/live/{{ live.pk }}/stage/" data-revision="{{ live.revision }}" role="status" aria-live="polite"></div>
+{% load static %}
+<header class="stage-screen-head quiz-event-head">
+  <img src="{% static 'brand/logo.webp' %}" alt="MiVote">
+  <span class="pill quiz-event-status">QUIZ · {% if live.paused_at %}Pausado{% else %}{{ live.get_state_display }}{% endif %}</span>
+</header>
+<section class="stage-screen-body quiz-stage quiz-stage-{{ live.state }}">
+  <div class="quiz-event-content">
+    <div class="eyebrow">{{ live.presentation.title }}{% if live.current_question %} · {{ live.current_question.order|add:1 }} / {{ total_questions }}{% endif %}</div>
+    {% if live.state == 'lobby' %}
+      <div class="quiz-event-kicker">A experiência começa em instantes</div>
+      <h1>Entre no Quiz</h1>
+      <div class="quiz-stage-pin"><span>PIN de participação</span><strong>{{ live.pin }}</strong></div>
+      <p class="quiz-event-stat"><strong data-live-stat="connected">{{ connected|default_if_none:"—" }}</strong> participantes conectados</p>
+      {% if live.lobby_deadline %}<p class="quiz-event-timer" {% if live.paused_at %}data-live-paused="true" {% endif %}data-live-deadline="{{ live.lobby_deadline|date:'c' }}">Início em breve</p>
+      {% elif live.lobby_waiting_for_participants %}<p>Aguardando participantes presentes para iniciar.</p>
+      {% else %}<p>Aguardando liberação do apresentador</p>{% endif %}
+    {% elif live.state == 'finished' %}
+      <div class="quiz-event-kicker">Grande final · Quiz concluído</div>
+      <h1>Ranking final</h1>
+      {% for item in ranking %}
+        {% if forloop.first %}
+          <div class="quiz-champion"><span class="quiz-trophy" aria-hidden="true">★</span><div><span class="quiz-champion-label">Campeão · 1º lugar</span><h2>{{ item.nickname|default:'Participante' }}</h2><div class="quiz-champion-stats"><span><strong>{{ item.points_total|default:0 }}</strong> pontos</span><span><strong>{{ item.correct_total }}</strong> acertos</span><span><strong>{{ item.accuracy }}%</strong> de acertos</span><span><strong>{{ item.avg_correct_ms|default_if_none:"—" }}</strong> ms de média</span></div></div></div>
+        {% else %}
+          <div class="quiz-ranking-line"><span class="quiz-rank-badge">{{ item.rank }}º</span><strong>{{ item.nickname|default:'Participante' }}</strong><span>{{ item.points_total|default:0 }} pontos</span></div>
+        {% endif %}
+      {% empty %}<p>Sem participantes classificados.</p>{% endfor %}
+    {% elif live.state == 'cancelled' %}
+      <div class="quiz-event-kicker">Quiz encerrado</div><h1>Sessão cancelada</h1>
+    {% else %}
+      <div class="quiz-event-kicker">{% if live.state == 'correction' %}Hora da correção{% elif live.state == 'podium' %}Destaques da rodada{% else %}Sua vez de jogar{% endif %}</div>
+      <h1>{{ live.current_question.text }}</h1>
+      {% if live.state == 'correction' or live.state == 'podium' %}
+        <div class="quiz-stage-results">{% for choice in results %}<div class="live-result-line {% if choice.is_correct %}is-correct{% endif %}"><span>{% if choice.is_correct %}<strong>✓ Correta</strong> · {% endif %}{{ choice.text }}</span><strong>{{ choice.response_count }} votos</strong></div>{% endfor %}</div>
+        {% if live.state == 'podium' %}<h2 class="quiz-podium-title">Pódio dos acertos mais rápidos</h2><div class="quiz-podium">{% for vote in podium %}<p class="quiz-podium-place quiz-podium-place-{{ forloop.counter }}"><span class="quiz-rank-badge">{{ vote.rank }}º</span><strong>{{ vote.participant.nickname|default:'Participante' }}</strong><span>{{ vote.elapsed_ms }} ms</span></p>{% empty %}<p>Sem acertos nesta pergunta.</p>{% endfor %}</div>{% endif %}
+      {% else %}
+        <div class="quiz-stage-choices">{% for choice in live.current_question.choices.all %}<div class="phone-option"><strong>{{ forloop.counter }}.</strong><span>{{ choice.text }}</span></div>{% endfor %}</div>
+        <div class="quiz-stage-progress">{% if live.question_deadline %}<p class="quiz-event-timer" {% if live.paused_at %}data-live-paused="true" {% endif %}data-live-deadline="{{ live.question_deadline|date:'c' }}">Tempo restante</p>{% endif %}<p><strong data-live-stat="answered">{{ answered }}</strong> votos recebidos</p></div>
+      {% endif %}
+    {% endif %}
+  </div>
+</section>
+<footer class="stage-screen-foot quiz-event-foot"><div>{% if live.state == "finished" or live.state == "cancelled" %}<span>SESSÃO ENCERRADA</span>{% else %}<span>PIN DE PARTICIPAÇÃO</span><strong>{{ live.pin }}</strong>{% endif %}</div>{% if live.state == 'lobby' and qr %}<img class="app-qr" src="{{ qr }}" alt="QR Code de participação">{% endif %}</footer>
+<div data-live-poll="{% url 'live_presenter_status' live.pk %}" data-login-url="{% url 'account_login' %}" data-live-ws="/ws/live/{{ live.pk }}/stage/" data-revision="{{ live.revision }}" role="status" aria-live="polite"></div>
