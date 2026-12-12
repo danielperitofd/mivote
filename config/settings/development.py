@@ -40,6 +40,7 @@ DATABASES = {"default": {
     "CONN_MAX_AGE": 0,
 }}
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+MIVOTE_PRESENTER_SIGNUP_OPEN = os.environ.get("MIVOTE_DEV_ALLOW_SIGNUP", "0") == "1"
 MIVOTE_PARTICIPATION_BASE_URL = os.environ.get("MIVOTE_PARTICIPATION_BASE_URL", "http://127.0.0.1:8095")
 MIVOTE_PRESENCE_NAMESPACE = "mivote:dev:presence"
 MIVOTE_PRESENCE_REDIS_URL = os.environ.get("MIVOTE_DEV_REDIS_URL", "")

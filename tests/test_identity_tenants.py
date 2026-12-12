@@ -9,7 +9,7 @@ from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.core.management import call_command
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 
 from apps.accounts.adapters import MiVoteSocialAccountAdapter
@@ -224,6 +224,7 @@ class IdentityTenantTests(TestCase):
             membership_admin.delete_queryset(request, Membership.objects.filter(pk=membership.pk))
         self.assertTrue(Membership.objects.filter(pk=membership.pk).exists())
 
+    @override_settings(MIVOTE_PRESENTER_SIGNUP_OPEN=True, MIVOTE_GOOGLE_LOGIN_ENABLED=True, SOCIALACCOUNT_AUTO_SIGNUP=True)
     def test_google_new_and_existing_identity_policy(self):
         adapter = MiVoteSocialAccountAdapter()
         request = RequestFactory().get("/")
@@ -239,11 +240,32 @@ class IdentityTenantTests(TestCase):
         self.assertFalse(user.has_usable_password())
         self.assertFalse(user.is_staff)
         self.assertFalse(user.is_superuser)
+        from apps.accounts.models import CustomerProfile
+        self.assertTrue(CustomerProfile.objects.filter(user=user).exists())
         social.account.user = user
         social.account.save()
         another = SocialLogin(user=self.user_model(email=user.email), account=SocialAccount(provider="google", uid="google-subject"))
         another.lookup()
         self.assertEqual(another.user.pk, user.pk)
+
+    def test_google_auto_signup_requires_both_explicit_flags(self):
+        adapter = MiVoteSocialAccountAdapter()
+        request = RequestFactory().get("/")
+        user = self.user_model(email="new-google@example.test")
+        social = SocialLogin(user=user, account=SocialAccount(provider="google", uid="new-google-subject"), email_addresses=[EmailAddress(email=user.email, verified=True)])
+        with override_settings(MIVOTE_PRESENTER_SIGNUP_OPEN=False, MIVOTE_GOOGLE_LOGIN_ENABLED=True):
+            self.assertFalse(adapter.is_auto_signup_allowed(request, social))
+        with override_settings(MIVOTE_PRESENTER_SIGNUP_OPEN=True, MIVOTE_GOOGLE_LOGIN_ENABLED=False):
+            self.assertFalse(adapter.is_auto_signup_allowed(request, social))
+
+    def test_existing_google_identity_can_login_with_public_signup_closed(self):
+        user = self.verified("linked@example.test")
+        account = SocialAccount.objects.create(user=user, provider="google", uid="linked-subject")
+        social = SocialLogin(user=user, account=account)
+        request = RequestFactory().get("/")
+        with override_settings(MIVOTE_PRESENTER_SIGNUP_OPEN=False, MIVOTE_GOOGLE_LOGIN_ENABLED=True):
+            self.assertIsNone(MiVoteSocialAccountAdapter().pre_social_login(request, social))
+            self.assertFalse(MiVoteSocialAccountAdapter().is_auto_signup_allowed(request, social))
 
     def test_google_email_conflict_never_links_by_email(self):
         local = self.verified("collision@example.test")

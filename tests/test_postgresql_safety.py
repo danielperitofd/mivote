@@ -42,6 +42,23 @@ class PostgreSQLSettingsSafetyTests(SimpleTestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "mivote_test_db")
 
+    def test_customer_signup_flags_are_deliberately_closed_in_postgresql_settings(self):
+        env = {
+            "PATH": os.environ.get("PATH", ""), "PYTHONPATH": os.getcwd(),
+            "DJANGO_SETTINGS_MODULE": "config.settings.test_postgresql",
+            "MIVOTE_TEST_DB_NAME": "mivote_test_db",
+            "MIVOTE_TEST_DB_USER": "mivote_test_user",
+            "MIVOTE_TEST_DB_PASSWORD": "test-only-password",
+            "MIVOTE_TEST_DB_HOST": "127.0.0.1", "MIVOTE_TEST_DB_PORT": "5432",
+            "MIVOTE_TEST_DB_APPROVED": "1",
+        }
+        result = subprocess.run(
+            [sys.executable, "-c", "from django.conf import settings; print(settings.MIVOTE_PRESENTER_SIGNUP_OPEN, settings.MIVOTE_GOOGLE_LOGIN_ENABLED)"],
+            env=env, capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "False False")
+
     def test_requires_explicit_approval(self):
         result = self._load_settings("mivote_test_db", "mivote_test_user", approved="0")
         self.assertNotEqual(result.returncode, 0)

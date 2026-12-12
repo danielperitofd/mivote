@@ -33,3 +33,26 @@ class User(AbstractUser):
 
     def __str__(self):
         return self.email
+
+
+class CustomerProfile(models.Model):
+    class Purpose(models.TextChoices):
+        EDUCATION = "education", "Educação"
+        BUSINESS = "business", "Empresas e treinamentos"
+        EVENTS = "events", "Eventos e palestras"
+        COMMUNITY = "community", "Igrejas e comunidades"
+        RESEARCH = "research", "Pesquisas"
+        PERSONAL = "personal", "Uso pessoal"
+
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="customer_profile")
+    display_name = models.CharField(max_length=150, blank=True)
+    organization = models.CharField(max_length=150, blank=True)
+    purpose = models.CharField(max_length=20, choices=Purpose.choices, blank=True)
+    step = models.PositiveSmallIntegerField(default=1)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    paused_at = models.DateTimeField(null=True, blank=True)
+    accepted_legal_version = models.CharField(max_length=40, blank=True)
+    accepted_legal_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(step__gte=1, step__lte=3), name="customer_profile_step_1_3")]

@@ -73,3 +73,6 @@ Esta é uma auditoria de código, templates, testes e documentação no DEV. Nã
 - Revisão visual e de acessibilidade em smartphones, tablet e desktop, incluindo viewport estreita, foco por teclado, contraste, números pt-BR e estados de erro/reconexão, sem rolagem horizontal indevida.
 
 **Conclusão:** o núcleo interativo é funcional e possui testes locais relevantes; o lançamento comercial permanece bloqueado pelas evidências operacionais ausentes, pela infraestrutura atual e pelas decisões comerciais/privacidade pendentes. Esta missão não realizou implantação nem alterou proteção ativa.
+# Atualização da Missão 13
+
+A jornada de novos clientes está implementada no checkout DEV: cadastro com nome, confirmação Allauth, onboarding persistente, área Minha conta e boas-vindas no workspace. O cadastro público continua desabilitado por padrão e a DEMO não foi alterada. A migration `accounts.0002_customerprofile` exige plano de aplicação e backup antes de qualquer implantação. Abertura comercial permanece bloqueada por aprovação de termos/privacidade, entrega SMTP real, homologação OAuth se habilitado, testes visuais e de concorrência em infraestrutura confiável. Ver `CUSTOMER_JOURNEY.md`.

@@ -1,0 +1,3 @@
+{% extends "account/email/base_message.txt" %}
+{% block content %}Confirme seu endereço de e-mail para continuar seu cadastro no MiVote.
+{% if code %}Código: {{ code }}{% else %}Link de confirmação: {{ activate_url }}{% endif %}{% endblock %}

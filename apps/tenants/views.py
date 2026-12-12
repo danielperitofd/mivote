@@ -11,6 +11,8 @@ from .models import Membership
 from .services import provision_personal_tenant
 from apps.presentations.models import Presentation, Question
 from apps.live_sessions.models import LiveSession, Participant, Response
+from apps.accounts.models import CustomerProfile
+from apps.billing.entitlements import feature_limit
 
 
 def _eligible(user):
@@ -28,6 +30,9 @@ def workspace(request):
             provision_personal_tenant(request.user)
         except PermissionDenied:
             pass
+        profile = CustomerProfile.objects.filter(user=request.user).first()
+        if profile and not profile.completed_at and not profile.paused_at:
+            return redirect("onboarding")
     candidate_memberships = Membership.objects.select_related("tenant", "tenant__plan").filter(
         user=request.user, is_active=True, tenant__is_active=True,
     ).order_by("tenant__created_at")
@@ -64,6 +69,9 @@ def workspace(request):
         "live_count": live_count, "participant_count": participant_count, "response_count": response_count,
         "recent_presentations": recent,
         "can_edit": bool(active and active.role in (Membership.Role.OWNER, Membership.Role.ADMIN, Membership.Role.PRESENTER)),
+        "can_import": bool(active and feature_limit(active.tenant, "bulk_question_import")[0]),
+        "welcome": bool(active and presentation_count == 0),
+        "customer_profile": CustomerProfile.objects.filter(user=request.user).first(),
     })
 
 

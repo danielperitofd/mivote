@@ -57,7 +57,8 @@ def presentation_list(request):
 @require_http_methods(["GET", "POST"])
 def presentation_create(request):
     tenant = active_tenant(request, write=True)
-    form = PresentationForm(request.POST or None)
+    initial = {"kind": Presentation.Kind.QUIZ if request.GET.get("kind") == "quiz" else Presentation.Kind.OPINION}
+    form = PresentationForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
         row = form.save(commit=False)
         row.tenant = tenant

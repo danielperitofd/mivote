@@ -4,6 +4,9 @@ from django.conf import settings
 from allauth.core.exceptions import ImmediateHttpResponse
 from django.contrib import messages
 from django.shortcuts import redirect
+from django.db import transaction
+
+from .models import CustomerProfile
 
 
 class MiVoteSocialAccountAdapter(DefaultSocialAccountAdapter):
@@ -24,6 +27,7 @@ class MiVoteSocialAccountAdapter(DefaultSocialAccountAdapter):
         # confirmada pelo provedor. O Allauth ainda verifica unicidade de e-mail.
         return bool(
             getattr(settings, "MIVOTE_PRESENTER_SIGNUP_OPEN", True)
+            and getattr(settings, "MIVOTE_GOOGLE_LOGIN_ENABLED", True)
             and
             not sociallogin.is_existing
             and sociallogin.email_addresses
@@ -31,6 +35,12 @@ class MiVoteSocialAccountAdapter(DefaultSocialAccountAdapter):
             and sociallogin.email_addresses[0].email.casefold() == sociallogin.user.email.casefold()
             and super().is_auto_signup_allowed(request, sociallogin)
         )
+
+    @transaction.atomic
+    def save_user(self, request, sociallogin, form=None):
+        user = super().save_user(request, sociallogin, form=form)
+        CustomerProfile.objects.get_or_create(user=user)
+        return user
 
 
 class MiVoteAccountAdapter(DefaultAccountAdapter):
