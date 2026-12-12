@@ -1,6 +1,6 @@
 # Especificação do MiVote 3.0
 
-**Estado:** proposta sujeita à aprovação. Produto: MiVote — “Toda voz transforma”. Domínio pretendido: `mivote.miroutepe.com.br`. Esta especificação distingue o MVP remoto examinado da versão planejada; o complemento da auditoria local consta em `REPOSITORY_AUDIT.md`.
+**Estado:** especificação inicial, com partes históricas; consulte `PRODUCTION_READINESS.md` para a situação funcional atual. Identidade institucional oficial: MiVote · Meu Voto Inteligente. Domínio conhecido: `mivote.miroutepe.com.br`. Esta especificação distingue o MVP remoto examinado da versão planejada; o complemento da auditoria local consta em `REPOSITORY_AUDIT.md`.
 
 ## 1. Objetivo e papéis
 

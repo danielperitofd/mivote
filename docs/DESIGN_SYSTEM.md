@@ -1,6 +1,6 @@
 # Design system MiVote 3.0
 
-**Estado:** padrão visual do protótipo aprovado pelo proprietário para landing, dashboard e editor em 2026-12-07. A Missão 04.3 estende esse padrão às demais telas do protótipo; nenhuma interface Django definitiva foi aprovada ou integrada. Marca: MiVote — “Toda voz transforma”.
+**Estado:** padrão visual do protótipo aprovado pelo proprietário para landing, dashboard e editor em 2026-12-07. A Missão 04.3 estendeu esse padrão às demais telas do protótipo; as interfaces Django posteriores foram integradas e seguem em evolução. Identidade institucional oficial: MiVote · Meu Voto Inteligente.
 
 ## Padrão efetivamente materializado no protótipo
 
