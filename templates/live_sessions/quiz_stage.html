@@ -19,9 +19,9 @@
       <h1>Ranking final</h1>
       {% for item in ranking %}
         {% if forloop.first %}
-          <div class="quiz-champion"><span class="quiz-trophy" aria-hidden="true">★</span><div><span class="quiz-champion-label">Campeão · 1º lugar</span><h2>{{ item.nickname|default:'Participante' }}</h2><div class="quiz-champion-stats"><span><strong>{{ item.points_total|default:0 }}</strong> pontos</span><span><strong>{{ item.correct_total }}</strong> acertos</span><span><strong>{{ item.accuracy }}%</strong> de acertos</span><span><strong>{{ item.avg_correct_ms|quiz_duration }}</strong> de média</span></div></div></div>
+          <div class="quiz-champion"><span class="quiz-trophy" aria-hidden="true">★</span><div><span class="quiz-champion-label">Campeão · 1º lugar</span><h2>{{ item.nickname|default:'Participante' }}</h2><div class="quiz-champion-stats"><span><strong>{{ item.points_total|quiz_points }}</strong> pontos</span><span><strong>{{ item.correct_total }}</strong> acertos</span><span><strong>{{ item.accuracy }}%</strong> de acertos</span><span><strong>{{ item.avg_correct_ms|quiz_duration }}</strong> de média</span></div></div></div>
         {% else %}
-          <div class="quiz-ranking-line"><span class="quiz-rank-badge">{{ item.rank }}º</span><strong>{{ item.nickname|default:'Participante' }}</strong><span>{{ item.points_total|default:0 }} pontos</span></div>
+          <div class="quiz-ranking-line"><span class="quiz-rank-badge">{{ item.rank }}º</span><strong>{{ item.nickname|default:'Participante' }}</strong><span>{{ item.points_total|quiz_points }} pontos</span></div>
         {% endif %}
       {% empty %}<p>Sem participantes classificados.</p>{% endfor %}
     {% elif live.state == 'cancelled' %}

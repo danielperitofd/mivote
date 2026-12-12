@@ -11,6 +11,9 @@ server {
     server_name mivote.miroutepe.com.br;
     access_log off;
 
+    # O helper administrativo cria este marcador durante a atualização.
+    if (-f /var/lib/mivote-demo-admin/maintenance) { return 503; }
+
     location /admin/ {
         return 404;
     }

@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.urls import include, path
 
-from apps.core.views import health
+from apps.core.views import health, readiness, operational_details
 from apps.core.views import landing, pricing, results_placeholder, ceo_placeholder
 from apps.tenants.views import select_tenant, workspace
 from apps.live_sessions import views as live_views
@@ -21,6 +21,8 @@ urlpatterns = [
     path("ceo/", ceo_placeholder, name="ceo_placeholder"),
     path("presentations/", include("apps.presentations.urls")),
     path("health/", health, name="health"),
+    path("health/ready/", readiness, name="readiness"),
+    path("health/details/", operational_details, name="operational_details"),
     path("workspace/", workspace, name="workspace"),
     path("workspace/select-tenant/", select_tenant, name="select_tenant"),
     path("accounts/", include("allauth.urls")),

@@ -39,27 +39,28 @@ def parse_import(source: str) -> ImportedPresentation:
         if line == "---QUESTION---":
             if block is not None:
                 raise ValidationError(f"Linha {number}: feche a pergunta anterior com ---END---.")
-            block = {"choices": [], "line": number}
+            block = {"choices": [], "line": number, "number": len(questions) + 1}
             continue
         if line == "---END---":
             if block is None:
                 raise ValidationError(f"Linha {number}: ---END--- sem pergunta aberta.")
             if not block.get("text"):
-                raise ValidationError(f"Pergunta da linha {block['line']}: informe TEXT.")
+                raise ValidationError(f"Pergunta da linha {block['line']} (nº {block['number']}): informe TEXT.")
             if not 2 <= len(block["choices"]) <= 6:
-                raise ValidationError(f"Pergunta da linha {block['line']}: use de 2 a 6 alternativas CHOICE.")
+                raise ValidationError(f"Pergunta da linha {block['line']} (nº {block['number']}): use de 2 a 6 alternativas CHOICE.")
             correct = block.get("correct")
             if correct is not None and not 1 <= correct <= len(block["choices"]):
-                raise ValidationError(f"Pergunta da linha {block['line']}: CORRECT deve indicar uma alternativa existente.")
+                raise ValidationError(f"Pergunta da linha {block['line']} (nº {block['number']}): CORRECT deve indicar uma alternativa existente.")
             if metadata.get("MODE") == "SURVEY" and correct is not None:
-                raise ValidationError(f"Pergunta da linha {block['line']}: Enquete não aceita CORRECT.")
+                raise ValidationError(f"Pergunta da linha {block['line']} (nº {block['number']}): Enquete não aceita CORRECT.")
             questions.append(ImportedQuestion(block["text"], tuple(block["choices"]), correct))
             if len(questions) > MAX_QUESTIONS:
                 raise ValidationError(f"Importe no máximo {MAX_QUESTIONS} perguntas por vez.")
             block = None
             continue
         if ":" not in line:
-            raise ValidationError(f"Linha {number}: campo desconhecido ou sem dois-pontos.")
+            context = f"pergunta {block['number']}" if block else "cabeçalho"
+            raise ValidationError(f"Linha {number}, {context}: campo desconhecido ou sem dois-pontos.")
         key, value = (part.strip() for part in line.split(":", 1))
         if block is None:
             if questions or key not in {"MODE", "TITLE", "DESCRIPTION"} or key in metadata:
@@ -68,20 +69,20 @@ def parse_import(source: str) -> ImportedPresentation:
             continue
         if key == "CHOICE":
             if not value or len(value) > 120:
-                raise ValidationError(f"Linha {number}: CHOICE deve ter de 1 a 120 caracteres.")
+                raise ValidationError(f"Linha {number}, pergunta {block["number"]}: CHOICE deve ter de 1 a 120 caracteres.")
             block["choices"].append(value)
         elif key == "TEXT" and "text" not in block:
             if not value or len(value) > 240:
-                raise ValidationError(f"Linha {number}: TEXT deve ter de 1 a 240 caracteres.")
+                raise ValidationError(f"Linha {number}, pergunta {block["number"]}: TEXT deve ter de 1 a 240 caracteres.")
             block["text"] = value
         elif key == "CORRECT" and "correct" not in block:
             if not value.isascii() or not value.isdecimal() or len(value) > 2:
-                raise ValidationError(f"Linha {number}: CORRECT deve ser um número de alternativa.")
+                raise ValidationError(f"Linha {number}, pergunta {block["number"]}: CORRECT deve ser um número de alternativa.")
             block["correct"] = int(value)
         else:
-            raise ValidationError(f"Linha {number}: campo de pergunta desconhecido ou repetido.")
+            raise ValidationError(f"Linha {number}, pergunta {block["number"]}: campo de pergunta desconhecido ou repetido.")
     if block is not None:
-        raise ValidationError(f"Pergunta da linha {block['line']}: falta ---END---.")
+        raise ValidationError(f"Pergunta da linha {block['line']} (nº {block['number']}): falta ---END---.")
     mode = metadata.get("MODE")
     if mode not in {"QUIZ", "SURVEY"}:
         raise ValidationError("Informe MODE: QUIZ ou MODE: SURVEY.")

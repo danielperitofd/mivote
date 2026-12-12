@@ -1,5 +1,7 @@
 # MiVote 3.0 — auditoria de preparação para produção
 
+> Missões 12–12.2: liveness/readiness, heartbeat persistente, logs estruturados e settings PROD restritivas preparados no DEV. O pipeline DEMO foi endurecido com parada dos escritores, manutenção HTTP verificada, backup válido como gate, role/DB de restauração separados e bloqueio de mudanças de dependências. Foi apenas simulado; instalação do helper protegido e homologação real de backup/restauração continuam pendentes. A migration `core.0001_initial` depende de aplicação autorizada. Infraestrutura confiável, SMTP/Google, WSS/Redis e carga reais continuam gates de produção. Ver `OPERATIONS.md` e `OBSERVABILITY.md`.
+
 **Data:** 2026-12-12. **Checkout auditado:** `mivote-3.0-django`, `d1f20db` antes das alterações desta missão. **Identidade institucional:** MiVote · Meu Voto Inteligente. O slogan próprio do MiVote Express permanece “De um texto a uma apresentação interativa”.
 
 ## Escopo e nível de evidência

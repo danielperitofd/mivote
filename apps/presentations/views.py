@@ -1,4 +1,5 @@
 from django.contrib import messages
+from apps.core.observability import increment
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError, PermissionDenied
 from django.core.signing import BadSignature, SignatureExpired
@@ -377,6 +378,7 @@ def presentation_import(request, presentation_id=None):
             preview = draft
             token = signing.dumps({**identity, "nonce": str(uuid.uuid4())}, salt="mivote-import-v1")
         except ValidationError as exc:
+            increment("import_rejected")
             form.add_error(None, exc)
             preview = None
     return render(request, "presentations/import.html", {

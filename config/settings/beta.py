@@ -57,7 +57,7 @@ SOCIALACCOUNT_PROVIDERS = {}
 DATABASES = {"default": {
     "ENGINE": "django.db.backends.postgresql",
     "NAME": "mivote_beta_db", "USER": "mivote_beta_user", "PASSWORD": beta_password,
-    "HOST": "127.0.0.1", "PORT": "5432", "CONN_MAX_AGE": 0,
+    "HOST": "127.0.0.1", "PORT": "5432", "CONN_MAX_AGE": 0, "OPTIONS": {"connect_timeout": 2},
 }}
 CHANNEL_LAYERS = {"default": {
     "BACKEND": "channels_redis.core.RedisChannelLayer",

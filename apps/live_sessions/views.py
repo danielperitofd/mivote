@@ -1,6 +1,7 @@
 import hashlib
 
 from django.contrib import messages
+from apps.core.observability import increment
 from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured, ValidationError
@@ -316,6 +317,7 @@ def vote(request, pin):
 
 @require_GET
 def participant_status(request, pin):
+    increment("participant_status_http")
     live = LiveSession.objects.filter(pin=pin).order_by("-created_at").first()
     if live is None:
         raise Http404

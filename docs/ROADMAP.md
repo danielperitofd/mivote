@@ -1,5 +1,7 @@
 # Roadmap incremental — MiVote 3.0
 
+> Estado em 2026-12-12: Missões 12–12.2 prepararam saúde operacional e endureceram o pipeline DEMO. Manutenção HTTP, quiescência dos escritores e rollback condicionado foram simulados; alterações de requirements seguem bloqueadas. Aplicação da migration, instalação do auxiliar protegido, implantação, restauração real e homologação de infraestrutura permanecem pendentes. O servidor Ubuntu atual não está aprovado para produção comercial.
+
 **Estado:** proposta. A Missão 02 autorizou apenas a fundação técnica da fase 1, sem implantação nem interfaces definitivas. Mockups e demais fases ainda exigem aceite do proprietário. Os testes da tabela são gates completos futuros; os testes efetivamente executados constam em `FOUNDATION.md`.
 
 | Fase | Entrega e dependências | Critérios de aceite e testes |

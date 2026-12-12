@@ -57,6 +57,7 @@ MIDDLEWARE = [
     "allauth.account.middleware.AccountMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "apps.core.observability.SafeHttpErrorMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -139,3 +140,10 @@ CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}
 MIVOTE_PARTICIPATION_BASE_URL = env("MIVOTE_PARTICIPATION_BASE_URL", "")
 MIVOTE_PRESENCE_NAMESPACE = "mivote:base:presence"
 MIVOTE_PRESENCE_REDIS_URL = ""
+
+LOGGING = {
+    "version": 1, "disable_existing_loggers": False,
+    "formatters": {"safe_json": {"()": "apps.core.observability.SafeJsonFormatter"}},
+    "handlers": {"operations": {"class": "logging.StreamHandler", "formatter": "safe_json"}},
+    "loggers": {"mivote.operations": {"handlers": ["operations"], "level": "INFO", "propagate": False}},
+}

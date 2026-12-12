@@ -8,15 +8,15 @@
     {% if live.lobby_deadline %}<p class="quiz-room-timer" {% if live.paused_at %}data-live-paused="true" {% endif %}data-live-deadline="{{ live.lobby_deadline|date:'c' }}">Lobby em andamento</p>{% else %}<p>Aguardando liberação do apresentador.</p>{% endif %}
   {% elif live.state == 'finished' %}
     <div class="quiz-final-kicker">★ Grande final</div><h1>Seu resultado</h1>
-    <p class="quiz-score">{{ own_score }} <span>pontos</span></p>
+    <p class="quiz-score">{{ own_score|quiz_points }} <span>pontos</span></p>
     {% if own_ranking %}<div class="quiz-personal-stats"><div><strong>{{ own_ranking.rank }}º</strong><span>Posição</span></div><div><strong>{{ own_ranking.correct_total }}</strong><span>Acertos</span></div><div><strong>{{ own_ranking.accuracy }}%</strong><span>Taxa de acerto</span></div><div><strong>{{ own_ranking.avg_correct_ms|quiz_duration }}</strong><span>Tempo médio correto</span></div></div>{% endif %}
-    <h2>Top 5</h2><div class="quiz-room-ranking">{% for item in ranking %}<div class="live-result-line {% if forloop.first %}is-champion{% endif %}"><span><b class="quiz-rank-badge">{{ item.rank }}º</b> {{ item.nickname|default:'Participante' }}</span><strong>{{ item.points_total|default:0 }} pontos</strong></div>{% empty %}<p>Sem participantes classificados.</p>{% endfor %}</div>
+    <h2>Top 5</h2><div class="quiz-room-ranking">{% for item in ranking %}<div class="live-result-line {% if forloop.first %}is-champion{% endif %}"><span><b class="quiz-rank-badge">{{ item.rank }}º</b> {{ item.nickname|default:'Participante' }}</span><strong>{{ item.points_total|quiz_points }} pontos</strong></div>{% empty %}<p>Sem participantes classificados.</p>{% endfor %}</div>
   {% elif live.state == 'cancelled' %}
     <span class="quiz-room-icon" aria-hidden="true">◆</span><h1>Quiz encerrado</h1>
   {% elif live.state == 'correction' or live.state == 'podium' %}
     <div class="quiz-final-kicker">Resultado da rodada</div><h1>Resposta correta</h1><p class="quiz-room-question">{{ live.current_question.text }}</p>
     <div class="quiz-room-results">{% for choice in results %}<div class="live-result-line {% if choice.is_correct %}is-correct{% endif %}"><span>{% if choice.is_correct %}<strong>✓ Correta</strong> · {% endif %}{{ choice.text }}</span><strong>{{ choice.response_count }}</strong></div>{% endfor %}</div>
-    <p class="quiz-points-feedback">Seus pontos: <strong>{{ own_score }}</strong></p>{% if live.state == 'podium' %}<p>Pódio no telão. Aguarde a próxima pergunta.</p>{% endif %}
+    <p class="quiz-points-feedback">Seus pontos: <strong>{{ own_score|quiz_points }}</strong></p>{% if live.state == 'podium' %}<p>Pódio no telão. Aguarde a próxima pergunta.</p>{% endif %}
   {% elif not eligible %}
     <span class="quiz-room-icon" aria-hidden="true">◇</span><h1>Aguarde a próxima pergunta</h1><p>Você entrou após a abertura desta pergunta. Sua participação começa na próxima.</p>
   {% elif own_response %}

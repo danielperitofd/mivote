@@ -1,6 +1,7 @@
 """Sockets somente leitura; votos e controles permanecem em POST com CSRF."""
 
 import hashlib
+import logging
 from types import SimpleNamespace
 from uuid import UUID
 
@@ -14,10 +15,13 @@ from django.http import Http404
 from django.utils import timezone
 
 from .access import browser_participant, presenter_session
+from apps.core.observability import increment
 from .events import group_name
 from .models import LiveSession
 from .presence import PresenceUnavailable, remove, touch
 from .services import presence_changed
+
+logger = logging.getLogger("mivote.operations")
 
 
 def authorize_scope(scope, session_id, audience):
@@ -77,6 +81,8 @@ class LiveConsumer(AsyncJsonWebsocketConsumer):
         self.group = group_name(self.session_id, self.audience)
         await self.channel_layer.group_add(self.group, self.channel_name)
         await self.accept()
+        await sync_to_async(increment, thread_sensitive=False)("ws_connected")
+        logger.info("ws_connected", extra={"event": "ws_connected", "audience": self.audience})
         if self.audience == "participant":
             try:
                 await sync_to_async(touch, thread_sensitive=False)(self.session_id, self.participant.pk, self.channel_name)
@@ -127,6 +133,8 @@ class LiveConsumer(AsyncJsonWebsocketConsumer):
     async def disconnect(self, code):
         if hasattr(self, "group"):
             await self.channel_layer.group_discard(self.group, self.channel_name)
+            await sync_to_async(increment, thread_sensitive=False)("ws_disconnected")
+            logger.info("ws_disconnected", extra={"event": "ws_disconnected", "audience": self.audience})
         if getattr(self, "audience", None) == "participant" and hasattr(self, "participant"):
             try:
                 await sync_to_async(remove, thread_sensitive=False)(self.session_id, self.participant.pk, self.channel_name)

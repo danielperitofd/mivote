@@ -1,5 +1,7 @@
 # Demonstração temporária MiVote — pacote preparado
 
+> Missão 12.2: consultar `OPERATIONS.md` e `OBSERVABILITY.md`. `scripts/deploy-demo.sh --plan --release SHA40` é somente leitura. `--apply` exige manutenção HTTP 503, parada dos escritores, backup comprovado e restauração com role/DB descartáveis; bloqueia mudanças de requirements. Foi validado apenas por simulação e permanece proibido no servidor atual até infraestrutura íntegra e homologação real. A migration `core.0001_initial` cria o heartbeat do executor. Nenhuma implantação ocorreu nesta missão.
+
 **Estado:** somente arquivos preparados em `/var/www/mivote_dev`. Nenhum banco, serviço, Nginx, Cloudflare, porta ou diretório `/var/www/mivote_demo` foi alterado nesta missão. A demonstração é **exclusiva do proprietário**. A integridade conhecida das permissões do Ubuntu impede liberar o ambiente atual a clientes ou terceiros.
 
 O acesso futuro de convidados exclusivamente por PIN/QR requer as exceções de caminho e os gates descritos em `PARTICIPANT_ACCESS.md`. **Não aplicar essas exceções ao Cloudflare Access atual** nem liberar terceiros no servidor presente.

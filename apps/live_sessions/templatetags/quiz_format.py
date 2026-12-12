@@ -26,3 +26,12 @@ def quiz_duration(milliseconds):
     if "." in number:
         number = number.rstrip("0").rstrip(".")
     return f"{number.replace('.', ',')} {unit}"
+
+
+@register.filter
+def quiz_points(value):
+    """Format integer points with pt-BR thousands separators; calculations stay numeric."""
+    try:
+        return f"{int(value or 0):,}".replace(",", ".")
+    except (TypeError, ValueError, OverflowError):
+        return "—"

@@ -63,7 +63,7 @@ DATABASES = {"default": {
     "PASSWORD": demo_password,
     "HOST": "127.0.0.1",
     "PORT": "5432",
-    "CONN_MAX_AGE": 0,
+    "CONN_MAX_AGE": 0, "OPTIONS": {"connect_timeout": 2},
 }}
 CHANNEL_LAYERS = {"default": {
     "BACKEND": "channels_redis.core.RedisChannelLayer",

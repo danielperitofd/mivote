@@ -19,15 +19,13 @@ if [[ ! -f $env_file || -L $env_file || $(stat -c %a "$env_file") != 600 ]]; the
   echo 'Arquivo DEMO ausente, symlink ou sem modo 600' >&2
   exit 1
 fi
-set -a
-# O arquivo é criado exclusivamente pelo operador e não pertence ao Git.
-source "$env_file"
-set +a
+# Variáveis são fornecidas pelo loader literal do deploy; não executar demo.env como shell.
 if [[ ${DJANGO_SETTINGS_MODULE:-} != config.settings.demo ]]; then
   echo 'Settings DEMO obrigatórias' >&2
   exit 1
 fi
 .venv/bin/python manage.py check --deploy --settings=config.settings.demo
+.venv/bin/python -m pip check
 .venv/bin/python - <<'PY'
 import os
 import django
