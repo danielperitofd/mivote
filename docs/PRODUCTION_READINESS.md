@@ -79,3 +79,7 @@ A jornada de novos clientes está implementada no checkout DEV: cadastro com nom
 # Atualização da Missão 14
 
 O catálogo comercial e as cotas foram implementados no checkout DEV, com preços decimais independentes por moeda/período, concessões por tenant e trilha administrativa. Os valores aprovados não constituem checkout nem homologação de capacidade de 30/100/300 participantes. A implantação exige backup, aplicação autorizada das migrations `billing.0003` e `live_sessions.0006`, execução controlada de `init_plans`, conferência dos direitos de cada tenant e testes concorrentes PostgreSQL. A janela de acesso ao histórico ainda não é aplicada em consultas. Ver `BUSINESS_MODEL.md`.
+
+## Atualização da Missão 15
+
+O CEO Command Center foi implementado no checkout DEV com autorização staff + superusuário, indicadores persistidos, intervenções comerciais transacionais e auditadas e fluxo de prova social sem publicação automática. A área financeira exibe preços do catálogo e identifica receita, assinaturas e inadimplência como indisponíveis. A migration `billing.0004` é aditiva. Permanecem pendentes: homologação PostgreSQL, desempenho das agregações sob volume, validação visual real, reprocessamento integral dos uploads institucionais, comprovação da autorização de marca, integração financeira e infraestrutura íntegra para produção comercial. Ver `docs/CEO_COMMAND_CENTER.md`.

@@ -13,6 +13,10 @@ class TenantAdmin(admin.ModelAdmin):
     readonly_fields = ("id", "created_at")
     autocomplete_fields = ("personal_owner", "plan")
 
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+        return (*fields, "plan", "is_active") if obj else fields
+
 
 @admin.register(Membership)
 class MembershipAdmin(admin.ModelAdmin):

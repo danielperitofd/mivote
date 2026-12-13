@@ -46,7 +46,41 @@ class CommercialAudit(models.Model):
     object_key = models.CharField(max_length=120)
     before = models.JSONField(default=dict)
     after = models.JSONField(default=dict)
+    operation = models.CharField(max_length=40, blank=True)
+    justification = models.CharField(max_length=500, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class SocialProof(models.Model):
+    """Private institutional candidature; logo bytes are never served directly."""
+    class Status(models.TextChoices):
+        CANDIDATE = "candidate", "Candidatura"
+        REVIEW = "review", "Em revisão"
+        APPROVED = "approved", "Aprovada"
+        REVOKED = "revoked", "Revogada"
+
+    tenant = models.ForeignKey("tenants.Tenant", on_delete=models.PROTECT, related_name="social_proofs")
+    public_name = models.CharField(max_length=120)
+    website = models.URLField(blank=True)
+    category = models.CharField(max_length=80, blank=True)
+    display_order = models.PositiveSmallIntegerField(default=0)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.CANDIDATE)
+    is_visible = models.BooleanField(default=False)
+    authorized = models.BooleanField(default=False)
+    authorization_reference = models.CharField(max_length=240, blank=True)
+    authorized_at = models.DateTimeField(null=True, blank=True)
+    approved_at = models.DateTimeField(null=True, blank=True)
+    approved_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL)
+    logo_data = models.BinaryField(blank=True, default=bytes)
+    logo_mime = models.CharField(max_length=20, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def is_public(self):
+        return (self.status == self.Status.APPROVED and self.is_visible and self.authorized
+                and bool(self.authorization_reference) and bool(self.logo_data)
+                and self.logo_mime in {"image/png", "image/webp"}
+                and self.authorized_at is not None and self.approved_at is not None and self.approved_by_id is not None)
 
 
 class PlanFeature(models.Model):

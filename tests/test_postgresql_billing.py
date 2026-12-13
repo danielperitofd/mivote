@@ -16,10 +16,50 @@ from apps.presentations.models import Presentation, Question
 from apps.presentations.services import create_presentation, create_question, duplicate_question
 from apps.tenants.models import Tenant
 from apps.tenants.services import provision_personal_tenant
+from apps.billing.models import PlanFeature
+from apps.billing.ceo_services import change_plan_feature
 
 
 @skipUnless(settings.SETTINGS_MODULE == "config.settings.test_postgresql", "Homologação PostgreSQL isolada pendente")
 class PostgreSQLQuotaConcurrencyTests(TransactionTestCase):
+    def test_ceo_quota_change_serializes_with_creation(self):
+        call_command("init_plans", stdout=StringIO())
+        user = get_user_model().objects.create_user("ceo-race@example.invalid", "password")
+        EmailAddress.objects.create(user=user, email=user.email, verified=True, primary=True)
+        ceo = get_user_model().objects.create_superuser("ceo-admin@example.invalid", "password")
+        tenant = provision_personal_tenant(user)
+        quota = PlanFeature.objects.get(plan=tenant.plan, feature__code="presentation_count")
+        barrier = threading.Barrier(2)
+
+        def create():
+            close_old_connections()
+            try:
+                barrier.wait(timeout=5)
+                try:
+                    create_presentation(tenant, user, title="Concorrente")
+                    return "created"
+                except ValidationError:
+                    return "limited"
+            finally:
+                close_old_connections()
+
+        def reduce():
+            close_old_connections()
+            try:
+                barrier.wait(timeout=5)
+                change_plan_feature(ceo, quota.pk, {"enabled": True, "limit": 0}, "Redução autorizada")
+                return "reduced"
+            finally:
+                close_old_connections()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first, second = pool.submit(create), pool.submit(reduce)
+            self.assertIn(first.result(timeout=10), {"created", "limited"})
+            self.assertEqual(second.result(timeout=10), "reduced")
+        self.assertLessEqual(Presentation.objects.filter(tenant=tenant).count(), 1)
+        quota.refresh_from_db()
+        self.assertEqual(quota.limit, 0)
+
     def test_nullable_plan_lock_and_question_race(self):
         user = get_user_model().objects.create_user("nullable-plan@example.invalid", "password")
         EmailAddress.objects.create(user=user, email=user.email, verified=True, primary=True)

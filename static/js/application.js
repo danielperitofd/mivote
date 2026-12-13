@@ -1,4 +1,11 @@
 (() => {
+  const ceoToggle = document.querySelector('[data-ceo-toggle]');
+  if (ceoToggle) ceoToggle.addEventListener('click', () => {
+    const shell = document.getElementById('ceoShell');
+    const mobile = window.matchMedia('(max-width: 760px)').matches;
+    shell.classList.toggle(mobile ? 'mobile-open' : 'collapsed');
+    ceoToggle.setAttribute('aria-expanded', String(mobile ? shell.classList.contains('mobile-open') : !shell.classList.contains('collapsed')));
+  });
   const nav = document.querySelector('[data-nav-toggle]');
   nav?.addEventListener('click', () => {
     const open = document.querySelector('.site-header').classList.toggle('open');
