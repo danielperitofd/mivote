@@ -105,6 +105,9 @@ class ImportFlowTests(TestCase):
                 self.assertEqual(response.context["form"].cleaned_data["source"], SURVEY)
                 confirmed = self.confirm(response, SURVEY)
                 self.assertEqual(confirmed.status_code, 302, str(confirmed.context["form"].errors) if confirmed.context else "")
+                self.assertIn("/presentations/", confirmed["Location"])
+                self.assertEqual(Presentation.objects.filter(kind=Presentation.Kind.OPINION).count(),
+                                 1 if extension == "txt" else 2)
         self.assertEqual(Presentation.objects.filter(kind=Presentation.Kind.OPINION).count(), 2)
 
     def test_existing_append_and_mode_guard(self):

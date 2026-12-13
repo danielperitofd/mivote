@@ -49,6 +49,7 @@ DATABASES = {"default": {
 }}
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+MIVOTE_REQUIRE_COMMERCIAL_CATALOG = False  # Fixtures legadas; testes de cota inicializam o catálogo.
 MIVOTE_PRESENCE_NAMESPACE = "mivote:testpg:presence"
 MIVOTE_PRESENCE_REDIS_URL = ""
 

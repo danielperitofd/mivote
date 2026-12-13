@@ -47,7 +47,10 @@ def landing(request):
 
 @require_GET
 def pricing(request):
-    return render(request, "public/pricing.html")
+    from apps.billing.models import Plan
+    return render(request, "public/pricing.html", {
+        "plans": Plan.objects.filter(is_active=True).prefetch_related("prices", "features__feature").order_by("display_order", "pk"),
+    })
 
 
 @require_GET

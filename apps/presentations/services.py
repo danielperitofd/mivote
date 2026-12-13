@@ -2,6 +2,8 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
+from apps.billing.entitlements import enforce_quota
+from apps.tenants.models import Tenant
 
 from .models import Choice, Presentation, Question
 
@@ -9,6 +11,21 @@ from .models import Choice, Presentation, Question
 def _next_order(queryset):
     current = queryset.aggregate(value=Max("order"))["value"]
     return 0 if current is None else current + 1
+
+
+def _locked_tenant(tenant_id):
+    # Tenant.plan is nullable: locking a LEFT JOIN is rejected by PostgreSQL.
+    return Tenant.objects.select_for_update().get(pk=tenant_id)
+
+
+@transaction.atomic
+def create_presentation(tenant, author, **fields):
+    tenant = _locked_tenant(tenant.pk)
+    enforce_quota(tenant, "presentation_count", Presentation.objects.filter(tenant=tenant).count())
+    row = Presentation(tenant=tenant, author=author, **fields)
+    row.full_clean()
+    row.save()
+    return row
 
 
 def mark_draft(presentation_id):
@@ -31,7 +48,9 @@ def _reorder(model, parent_field, parent_id, ordered_ids):
 
 @transaction.atomic
 def create_question(presentation, text="Nova pergunta"):
-    Presentation.objects.select_for_update().get(pk=presentation.pk)
+    tenant = _locked_tenant(presentation.tenant_id)
+    presentation = Presentation.objects.select_for_update().get(pk=presentation.pk, tenant=tenant)
+    enforce_quota(tenant, "questions_per_presentation", Question.objects.filter(presentation=presentation).count())
     order = _next_order(Question.objects.filter(presentation=presentation))
     question = Question(presentation=presentation, text=text, order=order)
     question.full_clean()
@@ -44,7 +63,10 @@ def create_question(presentation, text="Nova pergunta"):
 
 @transaction.atomic
 def duplicate_presentation(source, author):
+    tenant = _locked_tenant(source.tenant_id)
     source = Presentation.objects.select_for_update().get(pk=source.pk, tenant=source.tenant)
+    enforce_quota(tenant, "presentation_count", Presentation.objects.filter(tenant=tenant).count())
+    enforce_quota(tenant, "questions_per_presentation", 0, increase=source.questions.count())
     clone = Presentation.objects.create(
         tenant=source.tenant, author=author, title=f"{source.title} (cópia)"[:120],
         description=source.description, kind=source.kind, status=Presentation.Status.DRAFT,
@@ -61,7 +83,9 @@ def duplicate_presentation(source, author):
 
 @transaction.atomic
 def duplicate_question(question):
-    presentation = Presentation.objects.select_for_update().get(pk=question.presentation_id)
+    tenant = _locked_tenant(question.presentation.tenant_id)
+    presentation = Presentation.objects.select_for_update().get(pk=question.presentation_id, tenant=tenant)
+    enforce_quota(tenant, "questions_per_presentation", Question.objects.filter(presentation=presentation).count())
     question = Question.objects.prefetch_related("choices").get(pk=question.pk, presentation=presentation)
     order = _next_order(Question.objects.filter(presentation=presentation))
     copy = Question.objects.create(
@@ -128,7 +152,11 @@ def save_imported_presentation(draft, tenant, user, existing=None, receipt_nonce
     from django.db.models import Max
     from .models import Choice, Presentation, Question
 
+    tenant = _locked_tenant(tenant.pk)
+
     if existing is None:
+        enforce_quota(tenant, "presentation_count", Presentation.objects.filter(tenant=tenant).count())
+        enforce_quota(tenant, "questions_per_presentation", 0, increase=len(draft.questions))
         row = Presentation(tenant=tenant, author=user, title=draft.title,
                            description=draft.description,
                            kind=Presentation.Kind.QUIZ if draft.mode == "QUIZ" else Presentation.Kind.OPINION)
@@ -137,6 +165,7 @@ def save_imported_presentation(draft, tenant, user, existing=None, receipt_nonce
         start = 0
     else:
         row = Presentation.objects.select_for_update().get(pk=existing.pk, tenant=tenant)
+        enforce_quota(tenant, "questions_per_presentation", row.questions.count(), increase=len(draft.questions))
         if row.kind != (Presentation.Kind.QUIZ if draft.mode == "QUIZ" else Presentation.Kind.OPINION):
             raise ValidationError("A modalidade importada difere da apresentação existente.")
         row.title = draft.title

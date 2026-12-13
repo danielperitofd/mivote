@@ -76,3 +76,6 @@ Esta é uma auditoria de código, templates, testes e documentação no DEV. Nã
 # Atualização da Missão 13
 
 A jornada de novos clientes está implementada no checkout DEV: cadastro com nome, confirmação Allauth, onboarding persistente, área Minha conta e boas-vindas no workspace. O cadastro público continua desabilitado por padrão e a DEMO não foi alterada. A migration `accounts.0002_customerprofile` exige plano de aplicação e backup antes de qualquer implantação. Abertura comercial permanece bloqueada por aprovação de termos/privacidade, entrega SMTP real, homologação OAuth se habilitado, testes visuais e de concorrência em infraestrutura confiável. Ver `CUSTOMER_JOURNEY.md`.
+# Atualização da Missão 14
+
+O catálogo comercial e as cotas foram implementados no checkout DEV, com preços decimais independentes por moeda/período, concessões por tenant e trilha administrativa. Os valores aprovados não constituem checkout nem homologação de capacidade de 30/100/300 participantes. A implantação exige backup, aplicação autorizada das migrations `billing.0003` e `live_sessions.0006`, execução controlada de `init_plans`, conferência dos direitos de cada tenant e testes concorrentes PostgreSQL. A janela de acesso ao histórico ainda não é aplicada em consultas. Ver `BUSINESS_MODEL.md`.

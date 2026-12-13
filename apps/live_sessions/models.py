@@ -37,6 +37,7 @@ class LiveSession(models.Model):
     question_deadline = models.DateTimeField(null=True, blank=True)
     lobby_deadline = models.DateTimeField(null=True, blank=True)
     lobby_waiting_for_participants = models.BooleanField(default=False)
+    participant_limit_snapshot = models.PositiveIntegerField(null=True, blank=True)
     lobby_seconds = models.PositiveSmallIntegerField(default=60)
     podium_seconds = models.PositiveSmallIntegerField(default=5)
     paused_at = models.DateTimeField(null=True, blank=True)

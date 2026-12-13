@@ -10,10 +10,13 @@ from django.db.models import Count, Sum, Avg, Q
 from django.utils import timezone
 
 from apps.presentations.models import Presentation
+from apps.tenants.models import Tenant
 
 from .models import EligibleParticipant, LiveSession, Participant, Response, SessionChoice, SessionQuestion
 from .events import publish_after_commit, publish_transient_after_commit
 from .presence import PresenceUnavailable, participant_ids
+from apps.billing.entitlements import entitlement
+from django.conf import settings
 
 
 ACTIVE_STATES = [LiveSession.State.LOBBY, LiveSession.State.OPEN, LiveSession.State.CLOSED, LiveSession.State.RESULTS, LiveSession.State.CORRECTION, LiveSession.State.PODIUM]
@@ -126,11 +129,16 @@ def create_session(presentation, presenter):
         pin = f"{secrets.randbelow(1_000_000):06d}"
         try:
             with transaction.atomic():
-                source = Presentation.objects.select_for_update().get(pk=presentation.pk, tenant=presentation.tenant)
+                # Use the same Tenant -> Presentation lock order as quota writes.
+                tenant = Tenant.objects.select_for_update().get(pk=presentation.tenant_id)
+                source = Presentation.objects.select_for_update().get(pk=presentation.pk, tenant=tenant)
                 if source.status != Presentation.Status.READY:
                     raise ValidationError("Marque a apresentação como pronta antes de abrir uma sessão.")
                 quiz = source.kind == Presentation.Kind.QUIZ
-                live = LiveSession.objects.create(tenant=source.tenant, presentation=source, presenter=presenter, pin=pin, kind=source.kind, advance_mode=LiveSession.AdvanceMode.TIMER if quiz else LiveSession.AdvanceMode.MANUAL, timeout_seconds=20 if quiz else None, publish_results_automatically=quiz)
+                capacity = entitlement(tenant, "participants_per_session")
+                if tenant.plan and tenant.plan.code == "enterprise" and not capacity["enabled"]:
+                    raise ValidationError("Configure a capacidade negociada deste workspace antes de abrir a sessão.")
+                live = LiveSession.objects.create(tenant=tenant, presentation=source, presenter=presenter, pin=pin, kind=source.kind, advance_mode=LiveSession.AdvanceMode.TIMER if quiz else LiveSession.AdvanceMode.MANUAL, timeout_seconds=20 if quiz else None, publish_results_automatically=quiz, participant_limit_snapshot=capacity["limit"] if capacity["enabled"] else None)
                 _snapshot(source, live)
                 return live
         except IntegrityError as exc:
@@ -222,6 +230,11 @@ def join_session(session_id, nickname=""):
         raise ValidationError("Esta sessão não aceita novos participantes.")
     if len(nickname) > 80:
         raise ValidationError("Apelido longo demais.")
+    registered = Participant.objects.filter(session=live).count()
+    if registered >= getattr(settings, "MIVOTE_OPERATIONAL_PARTICIPANT_CAP", 500):
+        raise ValidationError("Esta sessão atingiu a capacidade operacional. Peça orientação ao apresentador.")
+    if live.participant_limit_snapshot is not None and registered >= live.participant_limit_snapshot:
+        raise ValidationError("Esta sessão está lotada. Peça orientação ao apresentador.")
     token = secrets.token_urlsafe(32)
     participant = Participant.objects.create(
         session=live, nickname=nickname.strip(), identity_hash=hashlib.sha256(token.encode()).hexdigest(),

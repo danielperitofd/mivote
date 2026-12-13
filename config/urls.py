@@ -5,6 +5,7 @@ from apps.core.views import health, readiness, operational_details
 from apps.core.views import landing, pricing, results_placeholder, ceo_placeholder
 from apps.tenants.views import select_tenant, workspace
 from apps.accounts.views import onboarding, my_account
+from apps.billing.views import my_plan
 from apps.live_sessions import views as live_views
 
 urlpatterns = [
@@ -28,6 +29,7 @@ urlpatterns = [
     path("workspace/select-tenant/", select_tenant, name="select_tenant"),
     path("primeiros-passos/", onboarding, name="onboarding"),
     path("minha-conta/", my_account, name="my_account"),
+    path("meu-plano/", my_plan, name="my_plan"),
     path("accounts/", include("allauth.urls")),
     path("admin/", admin.site.urls),
 ]

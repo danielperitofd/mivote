@@ -20,7 +20,7 @@ from .importer import parse_import, revise_import
 from .models import ImportReceipt
 from apps.billing.entitlements import feature_limit
 from .services import (
-    add_choice, create_question, delete_choice, delete_question, duplicate_presentation,
+    add_choice, create_presentation, create_question, delete_choice, delete_question, duplicate_presentation,
     duplicate_question, reorder_choices, reorder_questions,
     mark_draft, save_imported_presentation,
 )
@@ -60,12 +60,13 @@ def presentation_create(request):
     initial = {"kind": Presentation.Kind.QUIZ if request.GET.get("kind") == "quiz" else Presentation.Kind.OPINION}
     form = PresentationForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
-        row = form.save(commit=False)
-        row.tenant = tenant
-        row.author = request.user
-        row.save()
-        messages.success(request, "Apresentação criada.")
-        return redirect("presentation_editor", presentation_id=row.pk)
+        try:
+            row = create_presentation(tenant, request.user, **form.cleaned_data)
+        except ValidationError as exc:
+            form.add_error(None, exc)
+        else:
+            messages.success(request, "Apresentação criada.")
+            return redirect("presentation_editor", presentation_id=row.pk)
     return render(request, "presentations/create.html", {"tenant": tenant, "form": form, "can_import": feature_limit(tenant, "bulk_question_import")[0]})
 
 
@@ -118,7 +119,11 @@ def presentation_delete(request, presentation_id):
 @require_POST
 def presentation_duplicate(request, presentation_id):
     row = presentation_for_request(request, presentation_id, write=True)
-    clone = duplicate_presentation(row, request.user)
+    try:
+        clone = duplicate_presentation(row, request.user)
+    except ValidationError as exc:
+        _error(request, exc)
+        return redirect("presentation_list")
     messages.success(request, "Apresentação duplicada como rascunho.")
     return redirect("presentation_editor", presentation_id=clone.pk)
 
@@ -204,7 +209,11 @@ def question_save_content(request, presentation_id, question_id):
 @require_POST
 def question_duplicate(request, presentation_id, question_id):
     question = question_for_request(request, presentation_id, question_id, write=True)
-    clone = duplicate_question(question)
+    try:
+        clone = duplicate_question(question)
+    except ValidationError as exc:
+        _error(request, exc)
+        return redirect(_editor_url(presentation_id, question_id))
     messages.success(request, "Pergunta duplicada.")
     return redirect(_editor_url(presentation_id, clone.pk))
 

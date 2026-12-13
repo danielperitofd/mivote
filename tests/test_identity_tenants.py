@@ -174,7 +174,7 @@ class IdentityTenantTests(TestCase):
     def test_catalog_command_is_idempotent_without_commercial_values(self):
         call_command("init_plans", verbosity=0)
         call_command("init_plans", verbosity=0)
-        self.assertEqual(set(Plan.objects.values_list("code", flat=True)), {"free", "pro", "premium"})
+        self.assertEqual(set(Plan.objects.values_list("code", flat=True)), {"free", "pro", "premium", "enterprise"})
         self.assertTrue(Plan.objects.get(code="free").is_published)
         self.assertFalse(Plan.objects.get(code="pro").is_published)
 
