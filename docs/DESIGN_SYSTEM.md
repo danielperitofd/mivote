@@ -64,4 +64,6 @@ Definir tokens para estados hover, foco, disabled, selected, loading e feedback.
 
 ## Critérios de aprovação visual
 
+**Landing da Missão 16 (checkout DEV):** `static/css/landing.css` aplica o shell público existente com grid de 12 colunas, hero compacto, amostra ilustrativa de telão/celular/ranking, bento de recursos, Try MiVote e cards de planos do catálogo. Roxo profundo identifica a experiência Quiz, dourado destaca progresso e pontuação, lavanda separa seções. A interface não foi homologada visualmente em navegador real; preservar o escopo das regras CSS ao integrar outras páginas.
+
 Apresentar mockups de alta fidelidade para landing, dashboard do apresentador, editor, sala, participante mobile, telão e administração CEO, em desktop e mobile, antes da implementação definitiva. Validar com o proprietário: identidade, primeira dobra, clareza das ações, densidade, dados reais versus demonstração, contraste, foco, estados vazios/erro e adaptação em tablet. Registrar comentários e versão aprovada.

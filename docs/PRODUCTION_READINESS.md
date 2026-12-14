@@ -83,3 +83,7 @@ O catálogo comercial e as cotas foram implementados no checkout DEV, com preço
 ## Atualização da Missão 15
 
 O CEO Command Center foi implementado no checkout DEV com autorização staff + superusuário, indicadores persistidos, intervenções comerciais transacionais e auditadas e fluxo de prova social sem publicação automática. A área financeira exibe preços do catálogo e identifica receita, assinaturas e inadimplência como indisponíveis. A migration `billing.0004` é aditiva. Permanecem pendentes: homologação PostgreSQL, desempenho das agregações sob volume, validação visual real, reprocessamento integral dos uploads institucionais, comprovação da autorização de marca, integração financeira e infraestrutura íntegra para produção comercial. Ver `docs/CEO_COMMAND_CENTER.md`.
+
+## Atualização da Missão 16
+
+A landing comercial foi implementada no DEV com catálogo publicado, CTA condicionado ao cadastro e Try MiVote local. A prova social passou a exigir logo reprocessada; a migration `billing.0005` torna imagens legadas privadas até reenvio e nova validação. `Pillow==10.2.0` é nova dependência e exige instalação controlada em release futuro. A indexação segue bloqueada por padrão. Revisão visual/acessibilidade em navegador, instalação da dependência, ensaio de migration, autorização institucional vigente, SMTP/OAuth e infraestrutura íntegra continuam bloqueadores para lançamento. Ver `docs/COMMERCIAL_LANDING.md`.

@@ -129,6 +129,7 @@ def save_social_proof(actor, form):
     if hasattr(form, "logo_bytes"):
         row.logo_data = form.logo_bytes
         row.logo_mime = form.logo_mime
+        row.logo_processed = True
     row.full_clean(exclude=["logo_data"])
     row.save()
     after = {"status": row.status, "authorized": row.authorized, "visible": row.is_visible,
@@ -144,7 +145,7 @@ def set_social_proof_state(actor, proof_id, action, justification):
     if action == "review" and row.status == SocialProof.Status.CANDIDATE:
         row.status = SocialProof.Status.REVIEW
     elif action == "approve" and row.status == SocialProof.Status.REVIEW:
-        if not row.authorization_reference or not row.logo_data:
+        if not row.authorization_reference or not row.logo_data or not row.logo_processed:
             raise ValidationError("Registre a autorização de marca e a logomarca antes de aprovar.")
         row.status = SocialProof.Status.APPROVED
         row.authorized = True

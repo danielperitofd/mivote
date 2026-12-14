@@ -1,6 +1,6 @@
 """Validated CEO forms; stable codes and technical feature flags are not editable here."""
-import struct
-import zlib
+from io import BytesIO
+import warnings
 
 from django import forms
 from django.core.exceptions import ValidationError
@@ -71,70 +71,41 @@ class GrantForm(ReasonForm):
 def validated_logo(upload):
     if upload.size > 256 * 1024 or upload.size == 0:
         raise ValidationError("A logomarca deve ter até 256 KB.")
-    data = upload.read()
-    if data.startswith(b"\x89PNG\r\n\x1a\n") and len(data) >= 33 and data[12:16] == b"IHDR":
-        width, height = struct.unpack(">II", data[16:24])
-        if data[24] != 8 or data[25] not in {2, 6}:
-            raise ValidationError("Use PNG RGB ou RGBA de 8 bits.")
-        position, image_bytes, ended = 8, bytearray(), False
-        while position + 12 <= len(data):
-            size = struct.unpack(">I", data[position:position + 4])[0]
-            end = position + 12 + size
-            if end > len(data):
-                raise ValidationError("Arquivo PNG incompleto.")
-            tag = data[position + 4:position + 8]
-            body = data[position + 8:position + 8 + size]
-            crc = struct.unpack(">I", data[end - 4:end])[0]
-            if zlib.crc32(tag + body) & 0xFFFFFFFF != crc:
-                raise ValidationError("Arquivo PNG corrompido.")
-            if tag == b"IDAT":
-                image_bytes.extend(body)
-            if tag == b"IEND":
-                ended = end == len(data)
-                break
-            position = end
-        if not ended or not image_bytes:
-            raise ValidationError("Arquivo PNG incompleto.")
-        expected = height * (1 + width * (4 if data[25] == 6 else 3))
-        if expected > 20_000_000:
-            raise ValidationError("Imagem muito grande para processamento.")
-        try:
-            decoder = zlib.decompressobj()
-            pixels = decoder.decompress(bytes(image_bytes), expected + 1)
-            if len(pixels) != expected or not decoder.eof or decoder.unused_data:
-                raise ValueError
-        except (zlib.error, ValueError) as exc:
-            raise ValidationError("Dados PNG inválidos.") from exc
-        mime = "image/png"
-    elif data[:4] == b"RIFF" and data[8:12] == b"WEBP" and len(data) >= 30:
-        if int.from_bytes(data[4:8], "little") + 8 != len(data):
-            raise ValidationError("Arquivo WebP incompleto.")
-        if int.from_bytes(data[16:20], "little") + 20 > len(data):
-            raise ValidationError("Arquivo WebP incompleto.")
-        position, has_image = 12, False
-        while position + 8 <= len(data):
-            tag = data[position:position + 4]
-            size = int.from_bytes(data[position + 4:position + 8], "little")
-            position += 8 + size + (size % 2)
-            if position > len(data) or tag in {b"ANIM", b"ANMF"}:
-                raise ValidationError("Arquivo WebP inválido ou animado.")
-            has_image |= tag in {b"VP8 ", b"VP8L"}
-        if position != len(data) or not has_image:
-            raise ValidationError("Arquivo WebP incompleto.")
-        if data[12:16] == b"VP8X":
-            width = 1 + int.from_bytes(data[24:27], "little")
-            height = 1 + int.from_bytes(data[27:30], "little")
-        elif data[12:16] == b"VP8L" and data[20] == 0x2F:
-            bits = int.from_bytes(data[21:25], "little")
-            width, height = (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
-        else:
-            raise ValidationError("Use WebP estendido ou sem perdas, ou PNG.")
-        mime = "image/webp"
-    else:
-        raise ValidationError("Use uma imagem PNG ou WebP válida. SVG não é aceito.")
-    if not (1 <= width <= 2000 and 1 <= height <= 2000):
-        raise ValidationError("A logomarca deve ter dimensões entre 1 e 2000 pixels.")
-    return data, mime
+    try:
+        from PIL import Image, UnidentifiedImageError
+    except ImportError as exc:
+        raise ValidationError("Processamento de imagens indisponível neste ambiente.") from exc
+    data = upload.read(256 * 1024 + 1)
+    if len(data) > 256 * 1024 or len(data) != upload.size:
+        raise ValidationError("A logomarca deve ter até 256 KB e estar completa.")
+    if not (data.startswith(b"\x89PNG\r\n\x1a\n") or
+            (data.startswith(b"RIFF") and data[8:12] == b"WEBP")):
+        raise ValidationError("Use PNG ou WebP válido. SVG não é aceito.")
+    if data.startswith(b"\x89PNG\r\n\x1a\n") and not data.endswith(b"\x00\x00\x00\x00IEND\xaeB\x60\x82"):
+        raise ValidationError("Arquivo PNG incompleto.")
+    if data.startswith(b"RIFF") and int.from_bytes(data[4:8], "little") + 8 != len(data):
+        raise ValidationError("Arquivo WebP incompleto.")
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(BytesIO(data), formats=("PNG", "WEBP")) as verification:
+                verification.verify()
+            with Image.open(BytesIO(data), formats=("PNG", "WEBP")) as source:
+                if source.format not in {"PNG", "WEBP"} or getattr(source, "is_animated", False) or getattr(source, "n_frames", 1) != 1:
+                    raise ValidationError("Use PNG ou WebP estático.")
+                width, height = source.size
+                if not (1 <= width <= 2000 and 1 <= height <= 2000 and width * height <= 4_000_000):
+                    raise ValidationError("A logomarca deve ter até 2000 × 2000 pixels.")
+                source.load()
+                image = source.convert("RGBA" if "A" in source.getbands() or "transparency" in source.info else "RGB")
+                output = BytesIO()
+                image.save(output, format="PNG", optimize=True)
+                processed = output.getvalue()
+                if len(processed) > 1024 * 1024:
+                    raise ValidationError("A imagem processada excede 1 MB.")
+                return processed, "image/png"
+    except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
+        raise ValidationError("Arquivo de imagem corrompido ou incompleto.") from exc
 
 
 class SocialProofForm(ReasonForm, forms.ModelForm):

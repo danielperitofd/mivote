@@ -73,13 +73,14 @@ class SocialProof(models.Model):
     approved_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL)
     logo_data = models.BinaryField(blank=True, default=bytes)
     logo_mime = models.CharField(max_length=20, blank=True)
+    logo_processed = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     @property
     def is_public(self):
         return (self.status == self.Status.APPROVED and self.is_visible and self.authorized
                 and bool(self.authorization_reference) and bool(self.logo_data)
-                and self.logo_mime in {"image/png", "image/webp"}
+                and self.logo_processed and self.logo_mime == "image/png"
                 and self.authorized_at is not None and self.approved_at is not None and self.approved_by_id is not None)
 
 

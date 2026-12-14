@@ -1,0 +1,20 @@
+const assert = require('node:assert/strict');
+const game = require('../../static/js/try-mivote.js');
+
+assert.equal(game.questions.length, 3);
+for (const question of game.questions) assert.equal(question.choices.length, 4);
+let state = game.newGame();
+assert.equal(game.advance(state), state);
+state = game.answer(state, game.questions[0].correct);
+assert.equal(state.score, 1000);
+assert.equal(game.answer(state, 0), state);
+state = game.advance(state);
+state = game.answer(state, 3);
+assert.equal(state.score, 1000);
+state = game.advance(state);
+state = game.answer(state, game.questions[2].correct);
+state = game.advance(state);
+assert.equal(state.finished, true);
+assert.equal(state.score, 2000);
+assert.equal(game.answer(state, 0), state);
+assert.deepEqual(game.newGame(), { index: 0, score: 0, selected: null, finished: false });

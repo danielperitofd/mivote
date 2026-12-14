@@ -12,6 +12,17 @@
     nav.setAttribute('aria-expanded', String(open));
     nav.setAttribute('aria-label', open ? 'Fechar menu' : 'Abrir menu');
   });
+  nav?.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      document.querySelector('.site-header')?.classList.remove('open');
+      nav.setAttribute('aria-expanded', 'false');
+    }
+  });
+  document.querySelectorAll('#publicNav a').forEach(link => link.addEventListener('click', () => {
+    document.querySelector('.site-header')?.classList.remove('open');
+    nav?.setAttribute('aria-expanded', 'false');
+    nav?.setAttribute('aria-label', 'Abrir menu');
+  }));
   const sidebar = document.querySelector('[data-sidebar-toggle]');
   sidebar?.setAttribute('aria-expanded', String(!matchMedia('(max-width:760px)').matches));
   sidebar?.addEventListener('click', () => {

@@ -42,7 +42,12 @@ def operational_details(request):
 
 @require_GET
 def landing(request):
-    return render(request, "public/landing.html")
+    from apps.billing.ceo import public_social_proofs
+    from apps.billing.models import Plan
+    return render(request, "public/landing.html", {
+        "social_proofs": public_social_proofs(),
+        "plans": Plan.objects.filter(is_active=True, is_published=True).prefetch_related("prices", "features__feature").order_by("display_order", "pk"),
+    })
 
 
 @require_GET

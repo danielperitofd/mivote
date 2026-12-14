@@ -335,7 +335,8 @@ def social_logo(request, proof_id):
     if not row.is_public:
         raise Http404
     response = HttpResponse(bytes(row.logo_data), content_type=row.logo_mime)
-    response["Cache-Control"] = "no-store"
+    response["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response["Pragma"] = "no-cache"
     response["X-Content-Type-Options"] = "nosniff"
     return response
 
@@ -345,5 +346,5 @@ def public_social_proofs():
     return SocialProof.objects.filter(status=SocialProof.Status.APPROVED, is_visible=True,
                                       authorized=True, authorized_at__isnull=False,
                                       approved_at__isnull=False, approved_by__isnull=False,
-                                      logo_mime__in=["image/png", "image/webp"]).exclude(
-        authorization_reference="").exclude(logo_data=b"").order_by("display_order", "public_name")
+                                      logo_processed=True, logo_mime="image/png").exclude(
+        authorization_reference="").exclude(logo_data=b"").defer("logo_data").order_by("display_order", "public_name")
