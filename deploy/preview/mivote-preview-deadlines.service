@@ -1,0 +1,17 @@
+[Unit]
+Description=MiVote private preview deadline processor
+After=postgresql.service mivote-preview-redis.service
+Requires=mivote-preview-redis.service
+
+[Service]
+Type=oneshot
+User=mivote-preview
+Group=mivote-preview
+WorkingDirectory=/var/www/mivote_dev
+EnvironmentFile=/etc/mivote-preview/preview.env
+ExecStart=/var/www/mivote_dev/.venv/bin/python manage.py process_live_deadlines --settings=config.settings.preview
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+UMask=0077

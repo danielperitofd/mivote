@@ -15,3 +15,11 @@ application = ProtocolTypeRouter({
     "http": django_asgi_application,
     "websocket": AllowedHostsOriginValidator(AuthMiddlewareStack(URLRouter(websocket_urlpatterns))),
 })
+
+if os.environ.get("DJANGO_SETTINGS_MODULE") == "config.settings.preview":
+    from config.preview_access import PreviewWebSocketAccess
+    application = ProtocolTypeRouter({
+        "http": django_asgi_application,
+        "websocket": PreviewWebSocketAccess(
+            AllowedHostsOriginValidator(AuthMiddlewareStack(URLRouter(websocket_urlpatterns)))),
+    })

@@ -1,0 +1,11 @@
+[Unit]
+Description=MiVote private preview SmartFlow deadlines
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=1s
+AccuracySec=100ms
+Unit=mivote-preview-deadlines.service
+
+[Install]
+WantedBy=timers.target

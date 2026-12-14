@@ -1,0 +1,23 @@
+# Separate tunnel credentials/config outside Git. Every ingress has Access verification.
+tunnel: REPLACE_WITH_PREVIEW_TUNNEL_UUID
+credentials-file: /etc/cloudflared/REPLACE_WITH_PREVIEW_TUNNEL_UUID.json
+ingress:
+  - hostname: mivote-dev.miroutepe.com.br
+    service: http://127.0.0.1:8097
+    originRequest:
+      httpHostHeader: mivote-dev.miroutepe.com.br
+      access:
+        required: true
+        teamName: REPLACE_WITH_TEAM_NAME
+        audTag:
+          - REPLACE_WITH_DEV_AUDIENCE
+  - hostname: mivote-ceo.miroutepe.com.br
+    service: http://127.0.0.1:8097
+    originRequest:
+      httpHostHeader: mivote-ceo.miroutepe.com.br
+      access:
+        required: true
+        teamName: REPLACE_WITH_TEAM_NAME
+        audTag:
+          - REPLACE_WITH_CEO_AUDIENCE
+  - service: http_status:404

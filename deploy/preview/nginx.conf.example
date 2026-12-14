@@ -1,0 +1,25 @@
+# Include in nginx http context after reviewing existing vhosts. Tunnel only.
+map $http_upgrade $mivote_preview_upgrade { default upgrade; '' close; }
+
+server {
+    listen 127.0.0.1:8097;
+    server_name mivote-dev.miroutepe.com.br mivote-ceo.miroutepe.com.br;
+    access_log off;
+    client_max_body_size 1m;
+
+    location /static/ {
+        alias /var/www/mivote_dev/.preview-staticfiles/;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+    }
+    location / {
+        proxy_pass http://127.0.0.1:8096;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header CF-Access-Jwt-Assertion $http_cf_access_jwt_assertion;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $mivote_preview_upgrade;
+        proxy_read_timeout 75s;
+    }
+}

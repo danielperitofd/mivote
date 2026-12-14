@@ -1,0 +1,8 @@
+# Redis exclusivo do preview; não usar 6379 ou 6381. Instalar com modo 0600.
+bind 127.0.0.1
+protected-mode yes
+port 6382
+requirepass REPLACE_WITH_PREVIEW_REDIS_PASSWORD
+save ""
+appendonly no
+loglevel notice

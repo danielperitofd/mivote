@@ -6,6 +6,10 @@ __pycache__/
 !.env.example
 .dev-local/
 .demo-local/
+.preview-local/
+deploy/preview/preview.env
+deploy/preview/redis.conf
+.preview-staticfiles/
 deploy/demo/demo.env
 deploy/demo/redis.conf
 .beta-redis.*/
