@@ -2,7 +2,7 @@ from django.contrib import admin
 from django import forms
 from django.db import transaction
 
-from .models import CommercialAudit, Feature, Plan, PlanFeature, PlanPrice, TenantFeatureGrant
+from .models import CommercialAudit, Feature, Plan, PlanFeature, PlanPrice, TenantFeatureGrant, StripePriceReference
 from .ceo_services import change_plan, change_price, change_plan_feature, add_plan_feature, change_grant
 
 
@@ -125,6 +125,31 @@ class PlanPriceAdmin(AuditedAdmin):
 
     def has_add_permission(self, request):
         return False
+
+
+@admin.register(StripePriceReference)
+class StripePriceReferenceAdmin(AuditedAdmin):
+    list_display = ("local_price", "environment", "product_id", "price_id", "amount", "is_current")
+    list_filter = ("environment", "is_current")
+    readonly_fields = ("created_at",)
+
+    def has_module_permission(self, request):
+        return request.user.is_active and request.user.is_staff and request.user.is_superuser
+
+    def has_view_permission(self, request, obj=None):
+        return self.has_module_permission(request)
+
+    def has_add_permission(self, request):
+        return self.has_module_permission(request)
+
+    def has_change_permission(self, request, obj=None):
+        return self.has_module_permission(request)
+
+    def get_readonly_fields(self, request, obj=None):
+        if obj:
+            return (*super().get_readonly_fields(request, obj), "local_price", "environment", "product_id",
+                    "price_id", "currency", "period", "amount")
+        return super().get_readonly_fields(request, obj)
 
 
 @admin.register(CommercialAudit)

@@ -95,6 +95,29 @@ MIVOTE_LEGAL_TERMS_URL = ""
 MIVOTE_LEGAL_PRIVACY_URL = ""
 MIVOTE_LEGAL_VERSION = ""
 MIVOTE_REQUIRE_COMMERCIAL_CATALOG = True
+MIVOTE_STRIPE_ENABLED = env("MIVOTE_STRIPE_ENABLED", "0") == "1"
+MIVOTE_STRIPE_ENVIRONMENT = env("MIVOTE_STRIPE_ENVIRONMENT", "test")
+MIVOTE_STRIPE_API_VERSION = "2025-08-27.basil"
+MIVOTE_STRIPE_SECRET_KEY = env("MIVOTE_STRIPE_SECRET_KEY", "")
+MIVOTE_STRIPE_WEBHOOK_SECRET = env("MIVOTE_STRIPE_WEBHOOK_SECRET", "")
+MIVOTE_STRIPE_RETURN_ORIGIN = env("MIVOTE_STRIPE_RETURN_ORIGIN", "")
+MIVOTE_STRIPE_PORTAL_CONFIGURATION_ID = env("MIVOTE_STRIPE_PORTAL_CONFIGURATION_ID", "")
+MIVOTE_STRIPE_PIX_ENABLED = env("MIVOTE_STRIPE_PIX_ENABLED", "0") == "1"
+if MIVOTE_STRIPE_PIX_ENABLED:
+    raise ImproperlyConfigured("PIX ainda não foi homologado para o MiVote.")
+if MIVOTE_STRIPE_ENABLED:
+    from importlib.util import find_spec
+    from urllib.parse import urlsplit
+    if find_spec("stripe") is None:
+        raise ImproperlyConfigured("SDK Stripe não instalado neste ambiente.")
+    origin = urlsplit(MIVOTE_STRIPE_RETURN_ORIGIN)
+    if (MIVOTE_STRIPE_ENVIRONMENT not in {"test", "live"}
+            or not MIVOTE_STRIPE_SECRET_KEY.startswith("sk_test_" if MIVOTE_STRIPE_ENVIRONMENT == "test" else "sk_live_")
+            or not MIVOTE_STRIPE_WEBHOOK_SECRET.startswith("whsec_")
+            or not MIVOTE_STRIPE_PORTAL_CONFIGURATION_ID.startswith("bpc_")
+            or origin.scheme != "https" or not origin.netloc or origin.path or origin.query or origin.fragment
+            or origin.hostname not in ALLOWED_HOSTS):
+        raise ImproperlyConfigured("Configuração Stripe incompleta ou incompatível.")
 SOCIALACCOUNT_AUTO_SIGNUP = True
 SOCIALACCOUNT_ADAPTER = "apps.accounts.adapters.MiVoteSocialAccountAdapter"
 SOCIALACCOUNT_EMAIL_AUTHENTICATION = False

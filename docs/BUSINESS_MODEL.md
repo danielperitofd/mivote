@@ -1,6 +1,10 @@
 # Missão 14 — catálogo comercial e autorização
 
-Identidade: **MiVote · Meu Voto Inteligente**. Este documento registra o catálogo aprovado; não existe checkout, cobrança nem capacidade de carga homologada.
+## Atualização da Missão 17
+
+O catálogo aprovado e o serviço de entitlements permanecem a fonte de autorização. A migration aditiva `billing.0006` introduz contratos e eventos financeiros separados do plano atual do tenant. `StripePriceReference` congela moeda, periodicidade e valor contratados; referências antigas permanecem vinculadas às assinaturas após reajuste. Checkout só aceita referências publicadas do catálogo e compara o preço remoto, sem aceitar valor enviado pelo navegador. A fatura paga e conciliada, com vigência válida, pode aplicar o plano; sucesso de Checkout sozinho não o faz. `paid_through` governa expiração. Concessões individuais e alteração administrativa posterior do plano são preservadas. `stripe==17.1.0` e API `2025-08-27.basil` estão fixados, mas a instalação do SDK foi bloqueada por DNS na sandbox; integração permanece desabilitada e sem homologação real. Ver `PAYMENT_ENGINE.md`.
+
+Identidade: **MiVote · Meu Voto Inteligente**. Este documento registra o catálogo aprovado. A integração financeira da Missão 17 está desabilitada e sem homologação real; a capacidade de carga também não foi homologada.
 
 | Plano | BRL mensal | BRL anual | USD mensal | Apresentações | Perguntas/apresentação | Participantes/sessão | Histórico |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

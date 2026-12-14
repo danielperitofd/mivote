@@ -27,7 +27,9 @@ from .ceo_forms import (ReasonForm, TenantPlanForm, TenantStateForm, PlanForm, P
 from .ceo_services import (change_tenant, change_plan, change_price, change_plan_feature, add_plan_feature,
                            change_grant, save_social_proof, set_social_proof_state)
 from .entitlements import entitlement, quota_status
-from .models import CommercialAudit, Feature, Plan, PlanFeature, PlanPrice, SocialProof, TenantFeatureGrant
+from .models import CommercialAudit, Feature, Plan, PlanFeature, PlanPrice, SocialProof, TenantFeatureGrant, BillingEvent
+from .finance import financial_snapshot
+from django.conf import settings
 
 
 def ceo_required(view):
@@ -271,6 +273,10 @@ def catalog_add_feature(request, plan_id):
 def finance(request):
     return render(request, "ceo/finance.html", {"plans": Plan.objects.prefetch_related("prices").order_by("display_order"),
                   "distribution": Tenant.objects.values("plan__name").annotate(total=Count("pk")).order_by("plan__name"),
+                  "financial": financial_snapshot(),
+                  "payment_reviews": BillingEvent.objects.filter(status="review").count(),
+                  "payment_events": BillingEvent.objects.order_by("-received_at")[:20],
+                  "billing_enabled": settings.MIVOTE_STRIPE_ENABLED,
                   "nav_active": "finance"})
 
 

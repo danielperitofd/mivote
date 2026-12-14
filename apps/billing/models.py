@@ -1,5 +1,7 @@
 from django.db import models
 from django.db.models import Q
+import uuid
+from decimal import Decimal
 
 
 class Plan(models.Model):
@@ -108,3 +110,130 @@ class TenantFeatureGrant(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["tenant", "feature"], name="unique_tenant_feature_grant"),
         ]
+
+
+class StripePriceReference(models.Model):
+    """Immutable commercial snapshot for one Stripe environment and price version."""
+    local_price = models.ForeignKey(PlanPrice, on_delete=models.PROTECT, related_name="stripe_references")
+    environment = models.CharField(max_length=4, choices=[("test", "Test"), ("live", "Live")])
+    product_id = models.CharField(max_length=100)
+    price_id = models.CharField(max_length=100)
+    currency = models.CharField(max_length=3)
+    period = models.CharField(max_length=5)
+    amount = models.DecimalField(max_digits=9, decimal_places=2)
+    is_current = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        if self.local_price_id:
+            local = self.local_price
+            if self._state.adding and (self.currency != local.currency or self.period != local.period or self.amount != local.amount):
+                raise ValidationError("A referência deve refletir moeda, período e valor atuais do catálogo.")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["environment", "price_id"], name="unique_stripe_price_environment"),
+            models.UniqueConstraint(fields=["local_price", "environment"], condition=Q(is_current=True), name="one_current_stripe_reference"),
+            models.CheckConstraint(condition=Q(amount__gt=0), name="stripe_reference_positive_amount"),
+        ]
+
+
+class BillingCustomer(models.Model):
+    tenant = models.ForeignKey("tenants.Tenant", on_delete=models.PROTECT, related_name="billing_customers")
+    environment = models.CharField(max_length=4, choices=[("test", "Test"), ("live", "Live")])
+    external_id = models.CharField(max_length=100)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "environment"], name="one_billing_customer_per_environment"),
+            models.UniqueConstraint(fields=["environment", "external_id"], name="unique_billing_customer_external"),
+        ]
+
+
+class BillingSubscription(models.Model):
+    tenant = models.ForeignKey("tenants.Tenant", on_delete=models.PROTECT, related_name="billing_subscriptions")
+    customer = models.ForeignKey(BillingCustomer, on_delete=models.PROTECT)
+    price_reference = models.ForeignKey(StripePriceReference, on_delete=models.PROTECT)
+    external_id = models.CharField(max_length=100, unique=True)
+    status = models.CharField(max_length=32)
+    current_period_start = models.DateTimeField(null=True, blank=True)
+    current_period_end = models.DateTimeField(null=True, blank=True)
+    paid_through = models.DateTimeField(null=True, blank=True)
+    cancel_at_period_end = models.BooleanField(default=False)
+    last_reconciled_at = models.DateTimeField(null=True, blank=True)
+    prior_plan = models.ForeignKey(Plan, null=True, blank=True, on_delete=models.PROTECT, related_name="billing_prior_subscriptions")
+    applied_plan = models.ForeignKey(Plan, null=True, blank=True, on_delete=models.PROTECT, related_name="billing_applied_subscriptions")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def status_label(self):
+        return {"active": "Ativa", "incomplete": "Aguardando pagamento",
+                "past_due": "Pagamento pendente", "unpaid": "Pagamento não confirmado",
+                "canceled": "Cancelada", "incomplete_expired": "Expirada",
+                "paused": "Pausada", "trialing": "Em avaliação"}.get(self.status, "Em revisão")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["tenant"], condition=Q(status__in=["active", "trialing", "past_due", "unpaid", "incomplete", "paused"]), name="one_open_billing_subscription"),
+        ]
+
+
+class CheckoutAttempt(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey("tenants.Tenant", on_delete=models.PROTECT)
+    user = models.ForeignKey("accounts.User", on_delete=models.PROTECT)
+    price_reference = models.ForeignKey(StripePriceReference, on_delete=models.PROTECT)
+    environment = models.CharField(max_length=4)
+    idempotency_key = models.CharField(max_length=100, unique=True)
+    external_session_id = models.CharField(max_length=100, blank=True)
+    external_subscription_id = models.CharField(max_length=100, blank=True)
+    status = models.CharField(max_length=16, default="pending")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["environment", "external_session_id"],
+            condition=~Q(external_session_id=""), name="unique_checkout_external_session")]
+
+
+class BillingInvoice(models.Model):
+    subscription = models.ForeignKey(BillingSubscription, on_delete=models.PROTECT, related_name="invoices")
+    external_id = models.CharField(max_length=100, unique=True)
+    currency = models.CharField(max_length=3)
+    amount_due_minor = models.BigIntegerField(default=0)
+    amount_paid_minor = models.BigIntegerField(default=0)
+    status = models.CharField(max_length=32)
+    paid_at = models.DateTimeField(null=True, blank=True)
+
+    @property
+    def amount_paid(self):
+        return Decimal(self.amount_paid_minor) / 100
+
+    @property
+    def status_label(self):
+        return {"paid": "Paga", "open": "Pendente", "void": "Cancelada",
+                "uncollectible": "Não recebida", "draft": "Rascunho"}.get(self.status, "Em revisão")
+
+
+class BillingPayment(models.Model):
+    invoice = models.ForeignKey(BillingInvoice, on_delete=models.PROTECT, related_name="payments")
+    external_id = models.CharField(max_length=100, unique=True)
+    amount_minor = models.BigIntegerField()
+    status = models.CharField(max_length=32)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class BillingEvent(models.Model):
+    environment = models.CharField(max_length=4)
+    external_id = models.CharField(max_length=100)
+    event_type = models.CharField(max_length=100)
+    object_id = models.CharField(max_length=100, blank=True)
+    status = models.CharField(max_length=16, default="received")
+    attempts = models.PositiveSmallIntegerField(default=0)
+    received_at = models.DateTimeField(auto_now_add=True)
+    processed_at = models.DateTimeField(null=True, blank=True)
+    error_code = models.CharField(max_length=40, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["environment", "external_id"], name="unique_billing_event_external")]

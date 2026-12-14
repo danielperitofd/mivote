@@ -1,5 +1,9 @@
 # Roadmap incremental — MiVote 3.0
 
+## Missão 17 — Assinaturas e pagamentos (checkout DEV)
+
+Modelos financeiros, referência versionada a preços Stripe, reserva idempotente de Checkout, Portal restrito, webhook assinado, conciliação recuperável e métricas financeiras separadas por moeda e ambiente foram preparados com integração desligada por padrão. Migration aditiva `billing.0006`. Testes SQLite usam mocks; teste concorrente PostgreSQL foi preparado e não executado. O SDK `stripe==17.1.0` não pôde ser obtido pela sandbox e não foi testado contra a API real. Estornos/contestações permanecem em revisão humana, sem cálculo líquido. A ativação depende de instalação do SDK em ambiente candidato, sandbox Stripe, PostgreSQL isolado, agendamento de conciliação, política fiscal/estornos, backup/restauração e infraestrutura íntegra. Ver `PAYMENT_ENGINE.md` e `STRIPE_SETUP.md`. Nenhuma cobrança real foi habilitada.
+
 ## Missão 16 — Landing comercial (checkout DEV)
 
 Landing com hero definitivo, Try MiVote local, catálogo dinâmico, prova social condicionada a autorização e reprocessamento seguro de imagens, SEO e navegação responsiva implementada. Migration aditiva `billing.0005` mantém logos anteriores privadas. Testes SQLite e JavaScript locais não substituem homologação visual, instalação da nova dependência no release ou aprovação operacional da infraestrutura. Consulte `COMMERCIAL_LANDING.md`.

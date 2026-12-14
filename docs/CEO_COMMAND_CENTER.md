@@ -1,5 +1,9 @@
 # MiVote CEO Command Center — Missão 15
 
+## Atualização financeira da Missão 17
+
+A área Financeiro consulta assinaturas e faturas conciliadas: MRR/ARR contratados, receita bruta recebida, faturas pendentes, assinaturas com pagamento vencido, cancelamentos, distribuição por plano e ticket médio de faturas pagas. Moedas BRL/USD e ambientes sandbox/live são separados. Tenants com plano pago atribuído manualmente não contam como assinantes. Estornos e contestações ficam em revisão humana e aparecem como contagem de eventos; taxas, líquido e inadimplência contábil ainda não são divulgados. Com a integração desabilitada, os indicadores de receita seguem identificados como indisponíveis. Nenhum pagamento real foi criado nesta missão. Ver `PAYMENT_ENGINE.md`.
+
 Identidade: **MiVote · Meu Voto Inteligente**. Implementação no checkout DEV; sem implantação, homologação PostgreSQL ou validação visual em navegador real.
 
 ## Arquitetura e autorização

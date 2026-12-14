@@ -1,0 +1,13 @@
+# Preparação futura da Stripe
+
+**Não executar na DEMO atual nem habilitar pagamentos reais.** Este documento descreve a futura homologação em infraestrutura íntegra e banco isolado. Use somente credenciais de sandbox durante o ensaio e mantenha-as fora do Git.
+
+1. Em ambiente candidato descartável, instalar `requirements.txt` por procedimento de release aprovado e verificar `stripe==17.1.0` com `python -m pip show stripe`. O pipeline atual bloqueia atualização de dependências; não o contornar. Validar a API `2025-08-27.basil` em testes sandbox.
+2. Registrar no catálogo local as versões dos identificadores Stripe Product/Price para BRL mensal/anual e USD mensal **somente onde já houver preço aprovado**. Conferir valor exato, moeda, recorrência, produto e ambiente no painel Stripe. Retirar `is_current` da referência anterior antes de cadastrar versão nova; preservar contratos anteriores.
+3. Configurar endpoint Stripe de teste em `/integrations/stripe/webhook/` com a API `2025-08-27.basil`, assinando eventos `checkout.session.completed`, `checkout.session.expired`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.created`, `.updated`, `.deleted`, `charge.refunded` e `charge.dispute.created`. O segredo de assinatura é independente da chave API.
+4. Preparar uma configuração do Customer Portal que permita atualização do meio de pagamento e cancelamento **ao fim do período**, mas impeça troca automática de plano. Conferir a política por consulta à API antes de criar sessão.
+5. Somente em ambiente isolado autorizado, definir `MIVOTE_STRIPE_ENABLED=1`, `MIVOTE_STRIPE_ENVIRONMENT=test`, `MIVOTE_STRIPE_SECRET_KEY`, `MIVOTE_STRIPE_WEBHOOK_SECRET`, `MIVOTE_STRIPE_RETURN_ORIGIN` (origem HTTPS exata contida em `DJANGO_ALLOWED_HOSTS`) e `MIVOTE_STRIPE_PORTAL_CONFIGURATION_ID`. O padrão é desligado. `MIVOTE_STRIPE_PIX_ENABLED=1` falha fechado até aprovação do PIX. Não copiar segredos da sandbox para produção. Bancos e segredos de sandbox/live devem ser segregados.
+6. Aplicar `billing.0006` somente após backup e ensaio de restauração. Executar `reconcile_billing --limit 100` em cadência e monitorar eventos `failed`/`review`; a execução periódica exige configuração operacional posterior. Simular webhook duplicado, atrasado, fora de ordem, pagamento recusado, renovação, expiração, cancelamento e perda temporária de rede.
+7. Revisar métricas separadas por moeda/ambiente e confrontar faturas, pagamentos e assinaturas com o painel Stripe. Não usar faturas Stripe como notas fiscais brasileiras. Definir política para reembolsos, disputas e conciliação de taxas antes da ativação real.
+
+Checkout, Portal e webhook reais **não foram exercitados** nesta missão. Nenhuma chave, cobrança ou conta Stripe real foi utilizada.

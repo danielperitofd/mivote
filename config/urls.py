@@ -7,6 +7,7 @@ from apps.billing import ceo as ceo_views
 from apps.tenants.views import select_tenant, workspace
 from apps.accounts.views import onboarding, my_account
 from apps.billing.views import my_plan
+from apps.billing import payment_views
 from apps.live_sessions import views as live_views
 
 urlpatterns = [
@@ -47,6 +48,9 @@ urlpatterns = [
     path("primeiros-passos/", onboarding, name="onboarding"),
     path("minha-conta/", my_account, name="my_account"),
     path("meu-plano/", my_plan, name="my_plan"),
+    path("meu-plano/contratar/", payment_views.checkout, name="billing_checkout"),
+    path("meu-plano/portal/", payment_views.customer_portal, name="billing_portal"),
+    path("integrations/stripe/webhook/", payment_views.stripe_webhook, name="stripe_webhook"),
     path("accounts/", include("allauth.urls")),
     path("admin/", admin.site.urls),
 ]
