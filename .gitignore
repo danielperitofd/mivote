@@ -12,6 +12,7 @@ deploy/preview/preview.env
 deploy/preview/redis.conf
 .preview-staticfiles/
 .preview-staticfiles.failed-*/
+.stripe-sandbox-staticfiles/
 deploy/demo/demo.env
 deploy/demo/redis.conf
 .beta-redis.*/

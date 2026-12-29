@@ -1,5 +1,7 @@
 # Preparação futura da Stripe
 
+Para a preparação isolada da Missão 19.1, catálogo aprovado, settings exclusivas, vínculo de preços e roteiro de testes, consulte [STRIPE_SANDBOX.md](STRIPE_SANDBOX.md). Este documento anterior descreve os requisitos gerais da integração; nenhuma conta ou chave foi acessada na Missão 19.1.
+
 **Não executar na DEMO atual nem habilitar pagamentos reais.** Este documento descreve a futura homologação em infraestrutura íntegra e banco isolado. Use somente credenciais de sandbox durante o ensaio e mantenha-as fora do Git.
 
 1. Em ambiente candidato descartável, instalar `requirements.txt` por procedimento de release aprovado e verificar `stripe==17.1.0` com `python -m pip show stripe`. O pipeline atual bloqueia atualização de dependências; não o contornar. Validar a API `2025-08-27.basil` em testes sandbox.

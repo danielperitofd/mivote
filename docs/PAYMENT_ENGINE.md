@@ -1,5 +1,7 @@
 # Missão 17 — Motor de assinaturas e pagamentos
 
+**Missão 19.1:** a preparação de uma VM Stripe Sandbox independente está em [STRIPE_SANDBOX.md](STRIPE_SANDBOX.md). O motor desta missão, o SDK e a versão de API permanecem inalterados; a homologação externa ainda está pendente.
+
 Identidade: **MiVote · Meu Voto Inteligente**. Estado: implementação no checkout DEV, **desabilitada por padrão e não homologada com a Stripe real**. Nenhuma cobrança, conta Stripe ou banco persistente foi acessado nesta missão.
 
 ## Arquitetura

@@ -1,5 +1,8 @@
 from datetime import timedelta
 from io import StringIO
+from contextlib import redirect_stdout, redirect_stderr
+import importlib.util
+import tempfile
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -86,12 +89,25 @@ class HealthTests(TestCase):
 
     def test_deploy_plan_is_safe_and_rejects_unknown_release(self):
         root = Path(__file__).resolve().parents[1]
-        sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
-        script = root / "scripts" / "deploy-demo.sh"
-        plan = subprocess.run(["bash", str(script), "--release", sha, "--plan"], cwd=root,
-                              capture_output=True, text=True)
-        self.assertEqual(plan.returncode, 0)
-        self.assertIn("nenhuma alteração executada", plan.stdout)
-        bad = subprocess.run(["bash", str(script), "--release", "0" * 40, "--plan"], cwd=root,
-                             capture_output=True, text=True)
-        self.assertNotEqual(bad.returncode, 0)
+        spec = importlib.util.spec_from_file_location("deploy_demo_plan", root / "scripts" / "deploy_demo.py")
+        deploy = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(deploy)
+        with tempfile.TemporaryDirectory() as directory:
+            checkout = Path(directory)
+            def git(*args):
+                return subprocess.run(["git", *args], cwd=checkout, check=True,
+                                      capture_output=True, text=True).stdout.strip()
+            git("init", "-q")
+            git("config", "user.name", "MiVote Test")
+            git("config", "user.email", "test@example.invalid")
+            git("branch", "-M", deploy.BRANCH)
+            (checkout / "tracked.txt").write_text("fictional")
+            git("add", "tracked.txt")
+            git("commit", "-qm", "test")
+            sha = git("rev-parse", "HEAD")
+            output = StringIO()
+            with patch.object(deploy, "DEV", checkout), redirect_stdout(output):
+                self.assertEqual(deploy.main(["--release", sha, "--plan"]), 0)
+                with redirect_stderr(StringIO()):
+                    self.assertEqual(deploy.main(["--release", "0" * 40, "--plan"]), 1)
+            self.assertIn("nenhuma alteração executada", output.getvalue())
