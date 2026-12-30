@@ -29,7 +29,7 @@ def my_plan(request):
         if grant.enabled:
             features.append({"code": grant.feature.code, "name": grant.feature.name, "implemented": grant.feature.is_implemented,
                              "limit": grant.limit, "source": "grant"})
-    plans = Plan.objects.filter(is_active=True).prefetch_related("prices").order_by("display_order", "pk")
+    plans = Plan.objects.filter(is_active=True).prefetch_related("prices", "features__feature").order_by("display_order", "pk")
     billing_enabled = settings.MIVOTE_STRIPE_ENABLED
     can_manage_billing = Membership.objects.filter(tenant=tenant, user=request.user, is_active=True,
         role__in=[Membership.Role.OWNER, Membership.Role.ADMIN]).exists()
@@ -37,8 +37,9 @@ def my_plan(request):
     invoices = BillingInvoice.objects.none()
     if can_manage_billing:
         subscriptions = BillingSubscription.objects.filter(tenant=tenant).select_related(
-            "price_reference__local_price__plan").order_by("-created_at")[:10]
-        invoices = BillingInvoice.objects.filter(subscription__tenant=tenant).order_by("-paid_at", "-pk")[:10]
+            "price_reference__local_price__plan", "customer").order_by("-created_at")[:10]
+        invoices = BillingInvoice.objects.filter(subscription__tenant=tenant).select_related(
+            "subscription__customer").prefetch_related("payments").order_by("-pk")[:10]
     payment_options = StripePriceReference.objects.none()
     if billing_enabled and can_manage_billing:
         payment_options = StripePriceReference.objects.select_related("local_price__plan").filter(

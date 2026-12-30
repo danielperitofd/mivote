@@ -136,3 +136,7 @@ O catálogo aprovado foi modelado em `PlanPrice` decimal e features com disponib
 ## Missão 19.1 — Stripe Sandbox em VM independente
 
 Preparar settings exclusivas, bloqueio de Stripe Live/PIX, verificação de identidade PostgreSQL, catálogo aprovado e roteiro de vinculação/validação com Stripe CLI. O motor financeiro da Missão 17 permanece intacto. Testes locais usam mocks e banco SQLite em memória; nenhum ambiente publicado ou conta Stripe é acessado. Próximo gate: homologação operacional em VM confiável, com PostgreSQL/Redis próprios, TLS válido, webhooks de teste, conciliação e revisão financeira do CEO. Ver `STRIPE_SANDBOX.md`.
+
+## Missão 19.2 — experiência financeira e comercial no checkout WORK
+
+Minha Assinatura passa a apresentar cotas, recursos, comparação do catálogo, estados de assinatura e histórico financeiro autorizado mesmo com cobrança desligada. O CEO apresenta os indicadores já conciliados por BRL/USD e Sandbox/Live, estados vazios e filtro temporal de faturas pagas; indicadores de contratos permanecem em tempo presente. O motor de conciliação e os preços aprovados não foram alterados. Integração externa Stripe, PIX e homologação operacional em VM confiável continuam pendentes; não há publicação nesta etapa. Ver `PAYMENT_ENGINE.md`.

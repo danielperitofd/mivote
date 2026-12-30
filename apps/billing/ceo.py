@@ -271,9 +271,15 @@ def catalog_add_feature(request, plan_id):
 @ceo_required
 @require_GET
 def finance(request):
+    try:
+        period, start, end, lower, upper = _period(request)
+    except ValidationError as exc:
+        messages.error(request, exc.messages[0])
+        return redirect("ceo_finance")
     return render(request, "ceo/finance.html", {"plans": Plan.objects.prefetch_related("prices").order_by("display_order"),
                   "distribution": Tenant.objects.values("plan__name").annotate(total=Count("pk")).order_by("plan__name"),
-                  "financial": financial_snapshot(),
+                  "financial": financial_snapshot(paid_from=lower, paid_until=upper),
+                  "period": period, "start": start, "end": end,
                   "payment_reviews": BillingEvent.objects.filter(status="review").count(),
                   "payment_events": BillingEvent.objects.order_by("-received_at")[:20],
                   "billing_enabled": settings.MIVOTE_STRIPE_ENABLED,

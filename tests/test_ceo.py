@@ -1,14 +1,18 @@
+from datetime import timedelta
 from decimal import Decimal
 import struct
 import zlib
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.billing.ceo import public_social_proofs
-from apps.billing.models import CommercialAudit, Feature, Plan, PlanFeature, PlanPrice, SocialProof, TenantFeatureGrant
+from apps.billing.models import (BillingCustomer, BillingInvoice, BillingSubscription, CommercialAudit,
+                                 Feature, Plan, PlanFeature, PlanPrice, SocialProof,
+                                 StripePriceReference, TenantFeatureGrant)
 from apps.tenants.models import Tenant, Membership
 from apps.presentations.models import Presentation
 
@@ -53,6 +57,28 @@ class CEOSecurityTests(TestCase):
         protected = Client(enforce_csrf_checks=True)
         protected.force_login(self.ceo)
         self.assertEqual(protected.post(url, {"action": "state", "justification": "Teste controlado", "confirm": "yes"}).status_code, 403)
+
+    @override_settings(MIVOTE_STRIPE_ENABLED=False)
+    def test_finance_filters_paid_receipts_and_labels_disabled_integration(self):
+        paid_price = PlanPrice.objects.create(plan=self.plan, currency="USD", period="month", amount=Decimal("10.00"))
+        reference = StripePriceReference.objects.create(local_price=paid_price, environment="test",
+            product_id="prod_test", price_id="price_test", currency="USD", period="month", amount=Decimal("10.00"))
+        customer = BillingCustomer.objects.create(tenant=self.tenant, environment="test", external_id="cus_test")
+        subscription = BillingSubscription.objects.create(tenant=self.tenant, customer=customer,
+            price_reference=reference, external_id="sub_test", status="active",
+            paid_through=timezone.now() + timedelta(days=30))
+        BillingInvoice.objects.create(subscription=subscription, external_id="in_old", currency="USD",
+            amount_paid_minor=1000, status="paid", paid_at=timezone.now() - timedelta(days=45))
+        BillingInvoice.objects.create(subscription=subscription, external_id="in_now", currency="USD",
+            amount_paid_minor=2000, status="paid", paid_at=timezone.now())
+        self.client.force_login(self.ceo)
+        response = self.client.get(reverse("ceo_finance"), {"period": "7"})
+        self.assertContains(response, "Integração financeira indisponível")
+        self.assertContains(response, "Sandbox · dados de teste")
+        self.assertEqual(response.context["financial"]["test"]["USD"]["received"], Decimal("20.00"))
+        self.assertEqual(response.context["financial"]["test"]["USD"]["active"], 1)
+        self.assertEqual(response.context["financial"]["live"]["BRL"]["received"], Decimal("0.00"))
+        self.assertContains(response, "Sem contratos ou faturas neste ambiente e moeda")
 
     def test_paid_plan_does_not_grant_ceo_access(self):
         for code in ("premium", "enterprise"):

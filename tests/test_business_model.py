@@ -113,8 +113,11 @@ class BusinessModelTests(TestCase):
         self.client.force_login(self.user)
         self.assertEqual(self.client.get(reverse("my_plan")).status_code, 302)
         self.client.get(reverse("workspace"))
-        self.assertContains(self.client.get(reverse("my_plan")), "MiVote Free")
-        self.assertNotContains(self.client.get(reverse("my_plan")), "MiVote Express")
+        response = self.client.get(reverse("my_plan"))
+        self.assertContains(response, "MiVote Free")
+        self.assertContains(response, "MiVote Express")  # Comparação Premium; não é direito do Free.
+        current_resources = response.content.decode().split('aria-labelledby="plans-title"')[0]
+        self.assertNotIn("MiVote Express", current_resources)
 
     def test_direct_create_endpoint_and_tenant_isolation(self):
         self.client.force_login(self.user)

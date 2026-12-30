@@ -211,6 +211,10 @@ class BillingInvoice(models.Model):
         return Decimal(self.amount_paid_minor) / 100
 
     @property
+    def amount_due(self):
+        return Decimal(self.amount_due_minor) / 100
+
+    @property
     def status_label(self):
         return {"paid": "Paga", "open": "Pendente", "void": "Cancelada",
                 "uncollectible": "Não recebida", "draft": "Rascunho"}.get(self.status, "Em revisão")
@@ -222,6 +226,16 @@ class BillingPayment(models.Model):
     amount_minor = models.BigIntegerField()
     status = models.CharField(max_length=32)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def amount(self):
+        return Decimal(self.amount_minor) / 100
+
+    @property
+    def status_label(self):
+        return {"paid": "Aprovado", "succeeded": "Aprovado", "pending": "Pendente",
+                "processing": "Em processamento", "failed": "Recusado",
+                "canceled": "Cancelado"}.get(self.status, "Em revisão")
 
 
 class BillingEvent(models.Model):

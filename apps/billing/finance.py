@@ -7,7 +7,8 @@ from django.utils import timezone
 from .models import BillingInvoice, BillingSubscription
 
 
-def financial_snapshot():
+def financial_snapshot(*, paid_from=None, paid_until=None):
+    """Current contracts and paid invoices; date bounds affect only receipts."""
     result = {}
     now = timezone.now()
     for environment in ("test", "live"):
@@ -22,6 +23,10 @@ def financial_snapshot():
                 mrr += amount / Decimal(12) if subscription.price_reference.period == "year" else amount
             paid_invoices = BillingInvoice.objects.filter(
                 subscription__customer__environment=environment, currency=currency, status="paid")
+            if paid_from is not None:
+                paid_invoices = paid_invoices.filter(paid_at__gte=paid_from)
+            if paid_until is not None:
+                paid_invoices = paid_invoices.filter(paid_at__lt=paid_until)
             aggregate = paid_invoices.aggregate(total=Sum("amount_paid_minor"), invoices=Count("pk"))
             received_minor = aggregate["total"] or 0
             invoice_count = aggregate["invoices"] or 0

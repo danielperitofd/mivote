@@ -11,7 +11,7 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.billing.models import (BillingCustomer, BillingEvent, BillingInvoice, BillingSubscription,
+from apps.billing.models import (BillingCustomer, BillingEvent, BillingInvoice, BillingPayment, BillingSubscription,
                                  CheckoutAttempt, Plan, PlanPrice, StripePriceReference)
 from apps.billing.payment_services import (process_event, reserve_checkout, validate_reference,
                                            reconcile_subscription, start_checkout, expire_paid_terms)
@@ -290,6 +290,59 @@ class PaymentEngineTests(TestCase):
         self.assertEqual(data["test"]["BRL"]["received"], Decimal("29.90"))
         self.assertEqual(data["live"]["BRL"]["received"], Decimal("0.00"))
         self.assertEqual(data["test"]["USD"]["received"], Decimal("0.00"))
+
+    def test_financial_period_filters_receipts_without_changing_current_contracts(self):
+        from apps.billing.finance import financial_snapshot
+        now = timezone.now()
+        customer = BillingCustomer.objects.create(tenant=self.tenant, environment="test", external_id="cus_test")
+        subscription = BillingSubscription.objects.create(tenant=self.tenant, customer=customer,
+            price_reference=self.reference, external_id="sub_test", status="active",
+            paid_through=now + timedelta(days=29))
+        BillingInvoice.objects.create(subscription=subscription, external_id="in_old", currency="BRL",
+            amount_paid_minor=2990, status="paid", paid_at=now - timedelta(days=40))
+        BillingInvoice.objects.create(subscription=subscription, external_id="in_new", currency="BRL",
+            amount_paid_minor=2990, status="paid", paid_at=now)
+        BillingInvoice.objects.create(subscription=subscription, external_id="in_undated", currency="BRL",
+            amount_paid_minor=2990, status="paid")
+        values = financial_snapshot(paid_from=now - timedelta(days=7), paid_until=now + timedelta(days=1))["test"]["BRL"]
+        self.assertEqual(values["received"], Decimal("29.90"))
+        self.assertEqual(values["average_ticket"], Decimal("29.90"))
+        self.assertEqual(values["active"], 1)
+        self.assertEqual(values["mrr"], Decimal("29.90"))
+
+    def test_subscription_and_payment_states_have_readable_labels(self):
+        expected = {"incomplete": "Aguardando pagamento", "past_due": "Pagamento pendente",
+                    "unpaid": "Pagamento não confirmado", "canceled": "Cancelada",
+                    "incomplete_expired": "Expirada"}
+        for status, label in expected.items():
+            with self.subTest(status=status):
+                self.assertEqual(BillingSubscription(status=status).status_label, label)
+        self.assertEqual(BillingPayment(status="failed").status_label, "Recusado")
+        self.assertEqual(BillingPayment(status="succeeded").status_label, "Aprovado")
+
+    @override_settings(MIVOTE_STRIPE_ENABLED=False)
+    def test_disabled_plan_page_shows_tenant_history_without_payment_actions(self):
+        customer = BillingCustomer.objects.create(tenant=self.tenant, environment="test", external_id="cus_test")
+        subscription = BillingSubscription.objects.create(tenant=self.tenant, customer=customer,
+            price_reference=self.reference, external_id="sub_test", status="past_due")
+        invoice = BillingInvoice.objects.create(subscription=subscription, external_id="in_test", currency="BRL",
+            amount_due_minor=2990, status="open")
+        BillingPayment.objects.create(invoice=invoice, external_id="pay_test", amount_minor=2990, status="failed")
+        other = Tenant.objects.create(name="Outra equipe", slug="other-history", plan=self.free)
+        other_customer = BillingCustomer.objects.create(tenant=other, environment="test", external_id="cus_other")
+        BillingSubscription.objects.create(tenant=other, customer=other_customer,
+            price_reference=self.reference, external_id="sub_other", status="canceled")
+        response = self.client.get(reverse("my_plan"))
+        self.assertContains(response, "Contratação online desabilitada")
+        self.assertContains(response, "Pagamento pendente")
+        self.assertContains(response, "Recusado")
+        self.assertContains(response, "in_test")
+        self.assertNotContains(response, "sub_other")
+        self.assertNotContains(response, "Contratar com cartão")
+        Membership.objects.filter(tenant=self.tenant, user=self.user).update(role=Membership.Role.PRESENTER)
+        response = self.client.get(reverse("my_plan"))
+        self.assertNotContains(response, "in_test")
+        self.assertNotContains(response, "pay_test")
 
     def test_existing_contract_price_snapshot_survives_catalog_change(self):
         customer = BillingCustomer.objects.create(tenant=self.tenant, environment="test", external_id="cus_test")
