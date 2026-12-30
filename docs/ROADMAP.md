@@ -140,3 +140,7 @@ Preparar settings exclusivas, bloqueio de Stripe Live/PIX, verificação de iden
 ## Missão 19.2 — experiência financeira e comercial no checkout WORK
 
 Minha Assinatura passa a apresentar cotas, recursos, comparação do catálogo, estados de assinatura e histórico financeiro autorizado mesmo com cobrança desligada. O CEO apresenta os indicadores já conciliados por BRL/USD e Sandbox/Live, estados vazios e filtro temporal de faturas pagas; indicadores de contratos permanecem em tempo presente. O motor de conciliação e os preços aprovados não foram alterados. Integração externa Stripe, PIX e homologação operacional em VM confiável continuam pendentes; não há publicação nesta etapa. Ver `PAYMENT_ENGINE.md`.
+
+## Missão 19.3 — MiVote Analytics no checkout WORK
+
+Relatórios avançados usam snapshots e votos de sessões finalizadas: inscrições, elegibilidade, participação, distribuição, acertos e dificuldade; o Quiz reutiliza o ranking existente. PDF e XLSX locais foram integrados aos direitos técnicos e comerciais de Pro/Premium, concessões individuais e janela de histórico; Free mantém resultados básicos. Exportações individuais exigem apelido informado para todos os inscritos e são limitadas por volume. A migration aditiva `billing.0007` marca os dois recursos como implementados. Homologação visual, acessibilidade, desempenho em carga e PostgreSQL isolado permanecem pendentes. Não houve deploy. Ver `ANALYTICS.md`.

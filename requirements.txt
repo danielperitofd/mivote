@@ -37,3 +37,7 @@ zope.interface==8.7
 qrcode==8.2
 Pillow==13.0.0
 stripe==17.1.0
+reportlab==4.2.5
+openpyxl==3.1.5
+et-xmlfile==2.0.0
+chardet==7.8.0

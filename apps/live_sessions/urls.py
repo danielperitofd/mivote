@@ -1,10 +1,13 @@
 from django.urls import path
 
-from . import views
+from . import views, analytics_views
 
 
 urlpatterns = [
     path("", views.session_list, name="live_list"),
+    path("analytics/", analytics_views.dashboard, name="live_analytics"),
+    path("analytics/<uuid:session_id>/pdf/", analytics_views.export_pdf, name="live_analytics_pdf"),
+    path("analytics/<uuid:session_id>/xlsx/", analytics_views.export_xlsx, name="live_analytics_xlsx"),
     path("new/<uuid:presentation_id>/", views.session_create, name="live_create"),
     path("quiz/presentation/<uuid:presentation_id>/report/", views.presentation_quiz_report, name="presentation_quiz_report"),
     path("<uuid:session_id>/", views.control, name="live_control"),

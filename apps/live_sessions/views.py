@@ -12,7 +12,9 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 from django.utils import timezone
 
-from apps.presentations.access import active_tenant, presentation_for_request
+from apps.presentations.access import active_tenant, presentation_for_request, WRITE_ROLES
+from apps.billing.entitlements import entitlement
+from apps.tenants.models import Membership
 
 from .access import browser_participant, presenter_session
 from .links import participation_link, qr_svg_data_uri
@@ -75,7 +77,12 @@ def _pin_attempt_allowed(request):
 def session_list(request):
     tenant = active_tenant(request)
     rows = LiveSession.objects.filter(tenant=tenant).select_related("presentation").annotate(participant_count=Count("participants", distinct=True), response_count=Count("responses", distinct=True)).order_by("-created_at")
-    return render(request, "live_sessions/list.html", {"tenant": tenant, "sessions": rows, "nav_active": "sessions", "breadcrumb": "Sessões ao vivo"})
+    analytics_feature = entitlement(tenant, "advanced_reports")
+    return render(request, "live_sessions/list.html", {"tenant": tenant, "sessions": rows,
+        "can_analytics": analytics_feature["enabled"] and analytics_feature["implemented"]
+                         and Membership.objects.filter(tenant=tenant, user=request.user, is_active=True,
+                                                       role__in=WRITE_ROLES).exists(),
+        "nav_active": "sessions", "breadcrumb": "Sessões ao vivo"})
 
 
 @login_required
